@@ -8,7 +8,7 @@ Labels: **verified** means read in a source or computed here; **recalled** means
 
 - **Framework:** React, TypeScript, and Vite replace Svelte (owner, 30 December 2026). Library choices are in section 4.2.
 - **Interface language:** English only for the first part, with every string behind an i18next key from the first commit, so Polish and Spanish can follow (owner).
-- **Hosting:** Cloudflare Pages recommended in place of GitHub Pages, because it can send the cross-origin isolation headers (section 4.5). Any free service is acceptable to the owner.
+- **Hosting:** Cloudflare Pages in place of GitHub Pages, because it can send the cross-origin isolation headers (section 4.5). The owner created a Cloudflare account on 30 December 2026.
 - **Platforms:** Windows and Linux desktops first, in Chrome, Edge, and Firefox (owner). Mac and phones later.
 - **Outputs:** three ways to get a pattern onto fabric: A4 tiled print (optional), plotter at 1:1 on a roll, and projector with one or several selected pieces at once (owner; section 7). The projector gets a cutting workflow inspired by Notch (owner's suggestion; section 7.3).
 - **Sewing outputs:** every pattern carries seam allowance, seam and finish type, notches, grainline, fold lines, cut counts, piece labels, ease, fabric requirement, cutting allowances and margins, and tolerances (owner and review; section 5).
@@ -130,14 +130,14 @@ interface Draft {
 
 The Python side gets one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line call the same function. Chart sizes stay precomputed JSON, so the app shows them without loading Pyodide.
 
-### 4.5 Hosting (recommendation: Cloudflare Pages)
+### 4.5 Hosting: Cloudflare Pages (decided)
 
 - **Why not GitHub Pages:** GitHub Pages cannot set custom response headers (recalled, high). Multi-threaded ONNX Runtime Web needs the page to be cross-origin isolated, which needs the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers; without them ONNX Runtime Web runs single-threaded (verified for the condition, ONNX Runtime docs; the headers are recalled, high). Pyodide itself does not need cross-origin isolation (recalled, high), so milestones 1a and 1b would work on GitHub Pages; the vision phases would not get threads.
-- **Cloudflare Pages, free plan:** a `_headers` file sets any header for any path, up to 100 rules (verified, Cloudflare docs); 25 MiB per file, 20,000 files per site, 500 builds per month (verified, Cloudflare docs); a preview address for each branch (recalled, high). Deploy from GitHub Actions with Cloudflare's `wrangler` tool and an API token stored as a repository secret, or with Cloudflare's own Git connection.
+- **Cloudflare Pages, free plan:** a `_headers` file sets any header for any path, up to 100 rules (verified, Cloudflare docs); 25 MiB per file, 20,000 files per site, 500 builds per month (verified, Cloudflare docs); a preview address for each branch (recalled, high). Deploy with Cloudflare's Git integration: Cloudflare builds each push to `main` for the live site and each pull request for a preview address. No API token is needed and none passes through Claude sessions.
 - **Consequence of the 25 MiB limit:** the MobileSAM encoder is 28.0 MB (26.7 MiB, computed), over the limit. Quantised to 8 bits it is about a quarter of that (inferred). Plan: quantise models, and fetch any large file from Hugging Face with CORS, which cross-origin isolation allows (recalled, medium).
 - **Pyodide files:** self-host the Pyodide core and the numpy and shapely wheels with the app, so the engine does not depend on a CDN and the files fall under the same headers. The Pyodide npm package is 13.9 MB unpacked (verified, npm registry, version 314.0.8, MPL-2.0); the numpy and shapely wheels were not measured.
 - **Fallback:** GitHub Pages with coi-serviceworker (MIT, verified, npm), a service worker that adds the headers. It costs one reload on the first visit and has to be merged with the PWA service worker (inferred). Netlify's free plan also reads a `_headers` file (recalled, medium).
-- **Account:** the Cloudflare account and the API token are the owner's to create (open question 1).
+- **Account and connection (owner):** the owner created the account on 30 December 2026. When milestone 1a has its first build, the owner connects the repository in the Cloudflare dashboard (Workers and Pages, create a Pages project, connect to Git, choose `sanromd/atelier-studio`) with build command `npm run build`, output folder `dist`, and production branch `main`. The menu names are recalled (medium) and are checked when that step comes. The `_headers` file in the repository sets the cross-origin isolation headers, so no dashboard setting is needed for them.
 
 ### 4.6 Data model of a design project
 
@@ -313,7 +313,7 @@ Order note: phases 7 and 8 can swap if the pilot user wants adult garments befor
 Tasks:
 
 1. Add folk-dress-atelier as the submodule `engine/`; add a build step that copies the engine files and the precomputed chart JSON.
-2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests and the Cloudflare Pages deploy, with the `_headers` file.
+2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests; the `_headers` file for Cloudflare Pages; a note in README.md with the build settings for the owner's Git connection.
 3. Port the atelier web app into `src/pattern/` and `src/output/` as React components: piece views (SVG), downloads, projector, calibration, and the geometry tests.
 4. Write `PyodideEngine` as a Comlink worker singleton; self-host Pyodide, numpy, and shapely; chart sizes stay precomputed JSON.
 5. Build the measurement form from the atelier's measurement list, with how-to-measure text, range checks, and the source of each value.
@@ -356,9 +356,9 @@ Decision (owner, 29 December 2026): MIT for code and CC BY 4.0 for patterns, cha
 
 ## 13. Open questions
 
-1. **Hosting account:** may I plan the deploy on Cloudflare Pages? You create the free account and an API token, and add the token as a repository secret; I cannot create accounts. The alternative is GitHub Pages with a header service worker.
-2. **Equipment and output devices:** does the pilot user have an overlocker (serger)? What roll width does your plotter or print shop use? This sets the default seam types and the plotter nesting width.
-3. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
+1. **Equipment and output devices:** does the pilot user have an overlocker (serger)? What roll width does your plotter or print shop use? This sets the default seam types and the plotter nesting width.
+2. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
+Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5).
 
 Deferred until after the pilot (from revision 1): extra components for the first set, detector training on your laptop GPU, Claude in the app, syncing projects to the NAS, and Fashionpedia image rights.
 

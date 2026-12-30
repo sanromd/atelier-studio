@@ -25,7 +25,8 @@
   "flag": {
     "notConfirmed": "Measurement not confirmed: {{keys}}. Confirm or replace every value before you cut.",
     "standardSize": "Standard size {{size}}: not drafted from a wearer's confirmed measurements.",
-    "safety": "Safety and fit checks"
+    "safety": "Safety and fit checks",
+    "notConfirmedPrint": "Measurement not confirmed: confirm or replace {{count}} values before you cut ({{keys}})."
   },
   "engine": {
     "loading": "Loading the pattern engine (Python in the browser). The first time downloads about 20 MB.",

@@ -28,20 +28,20 @@ npm run dev         # http://localhost:5173
 - `npm test` runs the unit tests; `npm run test:e2e` runs the browser tests in Chromium and Firefox after `npm run build`; `npm run lint` and `npm run typecheck` check the code.
 - `npm run build` writes the site to `dist/` and fails when the first-load JavaScript is over 1 MB gzipped.
 
-## Hosting on Cloudflare Pages
+## Hosting on Cloudflare Workers
 
-Cloudflare builds the site from this repository with its Git integration; no API token is needed. In the Cloudflare dashboard, create a Pages project, connect it to Git, choose `sanromd/atelier-studio`, and set:
+Cloudflare builds the site from this repository with Workers Builds (its Git integration); no API token is needed. The file `wrangler.jsonc` holds the deploy settings: Cloudflare serves `dist/` as static files, with `index.html` for unknown paths, and `public/_headers` sets the cross-origin isolation headers. In the Cloudflare dashboard, connect the Worker `atelier-studio` to `sanromd/atelier-studio` and set:
 
 | Setting | Value |
 |---|---|
 | Production branch | `main` |
-| Framework preset | None |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler versions upload` |
 | Root directory | (empty: the repository root) |
 | Environment variable | `NODE_VERSION` = `22` |
 
-The engine is the git submodule `engine/` (the public repository folk-dress-atelier); the build clones it. The file `public/_headers` sets the cross-origin isolation headers. Each pull request gets a preview address.
+The engine is the git submodule `engine/` (the public repository folk-dress-atelier); the build clones it. Each pull request gets a preview build.
 
 ## Licences
 

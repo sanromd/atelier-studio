@@ -21,6 +21,7 @@ import {
 } from "../../src/output/print/layout";
 import { buildPages } from "../../src/output/print/pages";
 import { buildPdf, PT_PER_CM } from "../../src/output/print/pdf";
+import { pageSvg } from "../../src/output/print/render";
 import { ISO_PAGES } from "../../src/output/print/settings";
 import { chartDraft } from "./helpers";
 
@@ -170,6 +171,26 @@ describe("print layout at 1:1", () => {
       });
     });
   }
+
+  it("prints the measurement-not-confirmed warning on every page", () => {
+    const pl = plan(d.pieces, ...ISO_PAGES.A4, ["D1-S"]);
+    const warning = "Measurement not confirmed: Chest, Waist. Confirm or replace every value before you cut.";
+    const pages = buildPages({
+      title: d.title,
+      size: d.size,
+      geometry: pl.geometry,
+      sheets: pl.sheets,
+      tiles: pl.tiles,
+      dims: pl.dims,
+      byCode,
+      shapesOf: (p) => pieceShapes(p, { lines: [p.code] }),
+      warning,
+    });
+    expect(new Set(pages.map((p) => p.kind))).toEqual(new Set(["sheet", "map", "tile", "cutlist"]));
+    for (const pg of pages) expect(pageSvg(pg)).toContain(warning);
+    const pdf = Buffer.from(buildPdf(pages, d.title)).toString("latin1");
+    expect(pdf.split("(Measurement not confirmed: Chest, Waist.").length - 1).toBe(pages.length);
+  });
 
   it("offers the sash as cutting dimensions", () => {
     const pl = plan(d.pieces, ...ISO_PAGES.A0, ["D1-S"]);

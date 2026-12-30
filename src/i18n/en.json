@@ -3,8 +3,7 @@
     "title": "atelier-studio",
     "tagline": "Sewing patterns at true size, from the folk-dress-atelier engine",
     "loading": "Loading…",
-    "loadError": "Cannot start: {{message}}",
-    "engineText": "Engine text (English until the engine returns codes)"
+    "loadError": "Cannot start: {{message}}"
   },
   "nav": {
     "pattern": "Pattern",
@@ -63,17 +62,16 @@
     "cut": "Cut",
     "fabric": "Fabric",
     "note": "Note",
-    "ease": "Ease added by the engine",
+    "ease": "Ease",
     "easeCol": "Ease, cm",
     "garmentCol": "Garment",
     "locationCol": "Where",
-    "easeNote": "From the engine code until the engine reports an ease table (engine work E1).",
     "fabricNeed": "Fabric requirement",
     "fabricCol": "Fabric",
     "widthCol": "Width, cm",
     "lengthCol": "Length, cm",
     "buyCol": "Buy, m",
-    "fabricNote": "Shelf-packed estimate with grain, nap, and a 5 cm frame margin around embroidered pieces, plus 10 %. The width is guessed from the fabric name until the engine takes your fabric width (E1).",
+    "fabricNote": "Shelf-packed estimate with grain, nap, and a 5 cm frame margin around embroidered pieces, plus 10 %, rounded up to 0.1 m. A guessed width comes from the fabric name; enter your fabric width for a better estimate.",
     "notions": "Notions",
     "embroidery": "Embroidery for this size",
     "embCol": "Embroidery",
@@ -84,10 +82,31 @@
     "transferButton": "SVG 1:1",
     "transferBooklet": "Chart in booklet",
     "doesNotFit": "does not fit",
-    "construction": "Construction (engine text for {{design}})",
+    "construction": "Construction ({{design}})",
     "seamFinish": "Seam finishes",
     "legend": "Lines: solid = cutting line, grey dashed = sewing line, blue = fold, ticks = notches, red dotted = embroidery placement, green = gathers, brown = lengthen or shorten.",
-    "transferReady": "Transfer ready. Print at 100 % and check the 10 mm scale bar."
+    "transferReady": "Transfer ready. Print at 100 % and check the 10 mm scale bar.",
+    "flags": "Engine notes",
+    "src": {
+      "user": "your measurement",
+      "size_table": "size table",
+      "estimate": "engine estimate",
+      "default": "default rule"
+    },
+    "bodyCol": "Body, cm",
+    "finishedCol": "Finished, cm",
+    "ratio": "ratio {{r}}",
+    "widthGuess": "guessed",
+    "edgeLine": "{{edge}}: {{sa}}; {{seam}}; {{length}} cm long",
+    "cm": "{{v}} cm",
+    "notchLine": "{{id}}: {{kind}}, matches {{mate}}",
+    "notchKind": {
+      "single": "single",
+      "double": "double",
+      "triple": "triple",
+      "multiple": "several marks"
+    },
+    "notchNoMate": "no partner (match mark)"
   },
   "measure": {
     "title": "Measurements",

@@ -1,13 +1,15 @@
 // The draft shown now: a chart size (precomputed JSON) or a wearer's measurements (drafted by the engine).
 import { useEffect, useState } from "react";
-import { loadChartDraft } from "../engine/charts";
+import { adaptDraft } from "../engine/adapt";
+import { loadChartDraft, loadSeamNames } from "../engine/charts";
 import { pyodideEngine } from "../engine/pyodideEngine";
-import type { DesignId, EngineDraft, EngineMeta, Measurements } from "../engine/types";
+import type { DesignId, Draft, EngineMeta, GarmentSpec, Measurements } from "../engine/types";
+import { tt } from "../i18n";
 import { DERIVED, DESIGN_INPUTS, type Wearer } from "../model/measurements";
 import type { SizeChoice } from "./store";
 
 export interface DraftState {
-  draft: EngineDraft | null;
+  draft: Draft | null;
   busy: "loading" | "drafting" | null;
   error: string | null;
   /** Keys the garment uses that the user has not confirmed (empty for a chart size). */
@@ -29,14 +31,21 @@ export function engineInput(w: Wearer, meta: EngineMeta): { m: Measurements; mis
   return { m, missing };
 }
 
-const cache = new Map<string, EngineDraft>();
+const cache = new Map<string, Draft>();
+
+/** Draft own measurements in the engine worker; an engine error code becomes an Error with its text. */
+async function draftOwn(spec: GarmentSpec, m: Measurements): Promise<Draft> {
+  const [r, seams] = await Promise.all([pyodideEngine.draft(spec, m), loadSeamNames()]);
+  if ("error" in r) throw new Error(tt(r.error));
+  return adaptDraft(r, seams);
+}
 
 export function useDraft(meta: EngineMeta | null, design: DesignId, size: SizeChoice, wearers: Wearer[]): DraftState {
   const wearer = size.kind === "wearer" ? wearers.find((w) => w.id === size.wearerId) : undefined;
   const input = wearer && meta ? engineInput(wearer, meta) : null;
   const key = size.kind === "chart" ? `${design}:${size.size}` : `${design}:${JSON.stringify(input?.m)}`;
   const missing = input?.missing.join(",") ?? "";
-  const [result, setResult] = useState<{ key: string; draft: EngineDraft | null; error: string | null }>({
+  const [result, setResult] = useState<{ key: string; draft: Draft | null; error: string | null }>({
     key: "",
     draft: null,
     error: null,
@@ -57,7 +66,7 @@ export function useDraft(meta: EngineMeta | null, design: DesignId, size: SizeCh
         ? Promise.resolve(hit)
         : size.kind === "chart"
           ? loadChartDraft(design, size.size)
-          : pyodideEngine.draft({ design }, input!.m);
+          : draftOwn({ design }, input!.m);
     job.then(
       (draft) => {
         cache.set(key, draft);

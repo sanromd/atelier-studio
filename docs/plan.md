@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestone 1a is built and in review; engine work E1 and milestone 1b are next.
+Status: approved by the owner, 30 December 2026. Milestone 1a is built. Engine work E1 is built and in review (folk-dress-atelier PR #4); the app reads the engine through `dressgen.api`. Milestone 1b is next.
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -199,12 +199,12 @@ Head, neck, upper arm, chest, waist, leg lengths, wrist, and every other body me
 - **Fields:** height, chest, waist, hip, back waist length (C7 to waist), shoulder length, arm length, upper arm, wrist, neck, head, waist to floor, and the finished skirt length; later, for separates and adults, inside leg, waist to knee, crotch depth, and bust measurements. The form shows only the fields the current garment needs, and lists any field that a later step will need.
 - **How to measure:** each field has a short instruction (the engine's text today) and a figure that shows where the tape goes, drawn for the app.
 - **Standard sizes as a starting point:** the user can pick a standard children's size by height. The app fills every field with that size's values as greyed suggestions, and the user confirms or replaces each one. European children's sizes are named by body height in cm (EN 13402; recalled, medium) and come in 6 cm steps: 92, 98, 104, 110, 116, 122, 128, 134, 140, and so on. Sizes such as 120 are not steps, so the picker shows the steps clearly. It also takes any height, in which case values are interpolated between the two nearest sizes and marked as interpolated.
-- **Size table source:** the engine's sizes come from the Ottobre design size charts: pre-schoolers 92 to 122 cm and girls 128 to 170 cm (verified, `dressgen/sizes.py` and the girls chart: 128 to 170 cm in 6 cm steps, with chest, waist, hip, back waist length, arm length, outside leg length, and shoulder length). The engine holds only 110, 122, and 152 today; E1 adds every row of both charts. Neck, upper arm, wrist, and head are not in the charts; the engine derives them from chest or height (inferred formulas), so they always show as estimates, never as table values.
+- **Size table source:** the engine's sizes come from the Ottobre design size charts: pre-schoolers 92 to 122 cm and girls 128 to 170 cm (verified, `dressgen/sizes.py` and the girls chart: 128 to 170 cm in 6 cm steps, with chest, waist, hip, back waist length, arm length, outside leg length, and shoulder length). The engine holds every row of both charts (E1). Neck, upper arm, wrist, and head are not in the charts; the engine derives them from chest or height (inferred formulas), so they always show as estimates, never as table values.
 - **Size range:** the picker offers 104 to 140 cm first, the range that custom drafting is tested on today; sizes outside it open after the regression grid (section 8.3) covers them.
 - **Suggestions:** a value from a size table, or an engine estimate, appears greyed with its source and needs one action from the user to confirm or replace it. The app drafts with suggested values for a preview, but every pattern view, sheet, and projector session shows a "measurement not confirmed" flag until all the values that the garment uses are confirmed.
 - **Checks:** range checks and consistency checks run as the user types; a value outside the range gives a warning, not a block. A value that differs by more than a set step from the last saved value of the same wearer asks for a second look (growth is expected; a typing error is more likely, inferred).
 - **Profiles:** measurements are saved per wearer, with the date, so a later project for the same child starts from the last values and shows how old they are.
-- **Engine change (part of E1):** the engine reports, for every draft, which values it used and whether each was given or estimated, so the app never draws a pattern from an estimate without saying so.
+- **Engine report (E1):** the engine reports, for every draft, which values it used and the source of each (user, size table, estimate, or default rule), so the app never draws a pattern from an estimate without saying so.
 
 ## 6. Assembly instructions with figures
 

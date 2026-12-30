@@ -12,7 +12,6 @@ import {
 } from "../../src/output/projector/pieces";
 import { clampUsable, gridPasses, gridSpots, GRID_SPOTS } from "../../src/output/projector/settings";
 import { sheetIssues } from "../../src/output/print/layout";
-import { parseCut } from "../../src/pattern/cut";
 import { chartDraft } from "./helpers";
 
 describe("homography (ported from the atelier)", () => {
@@ -101,11 +100,13 @@ describe("pieces on the table", () => {
     }
     expect(sum).toBeCloseTo(area(p.outline), 6);
   });
-  it("reads cut counts from the cut text", () => {
-    expect(parseCut("Cut 2 (mirror)")).toEqual({ count: 2, mirror: true, onFold: false, bias: false });
-    expect(parseCut("Cut 1 on fold").onFold).toBe(true);
-    expect(parseCut("Cut 1 on the bias").bias).toBe(true);
-    expect(parseCut("Cut 4 (one per quarter)").count).toBe(4);
+  it("reads cut counts from the engine's cut record", () => {
+    const by = new Map(chartDraft("D4", "110").pieces.map((p) => [p.code, p]));
+    expect(by.get("D4-A-2")!.cutRecord).toMatchObject({ count: 2, mirror: true, onFold: false, bias: false });
+    expect(by.get("D4-A-1")!.cutRecord.onFold).toBe(true);
+    expect(by.get("D4-A-5")!.cutRecord.bias).toBe(true);
+    expect(by.get("D4-B-1")!.cutRecord.count).toBe(4);
+    expect(by.get("D4-G-1")!.cutRecord).toMatchObject({ count: 2, lining: 2, interfacing: 2, nap: "one_way" });
   });
 });
 

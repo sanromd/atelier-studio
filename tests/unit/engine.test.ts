@@ -1,13 +1,16 @@
-// The engine in the browser gives the same patterns as the Python engine.
+// The engine in the browser gives the same patterns as the Python engine (dressgen.api).
 // - Chart sizes: the app serves the engine's precomputed JSON; CPython regenerates it exactly.
 // - Own measurements: Pyodide (the worker's runtime) drafts within 0.1 mm of CPython.
+// - Text: the app renders every engine text code to the same English as the engine does.
 // The CPython part needs python3 with numpy and shapely; the Pyodide part needs the wheels that
 // `npm run engine` downloads into public/pyodide. CI has both; each part is skipped when its input is missing.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { DATA, ROOT } from "./helpers";
+import { tt } from "../../src/i18n";
+import type { ApiText } from "../../src/engine/types";
+import { DATA, ROOT, apiDraft, apiMeta } from "./helpers";
 
 const ENGINE = path.join(ROOT, "engine");
 const PUB = path.join(ROOT, "public");
@@ -34,9 +37,26 @@ const hasCPython = (() => {
   }
 })();
 
+function python(code: string, input: unknown): unknown {
+  const prog = `import json, sys; sys.path.insert(0, ${JSON.stringify(ENGINE)})\n${code}`;
+  return JSON.parse(
+    execFileSync("python3", ["-c", prog], { input: JSON.stringify(input), encoding: "utf8", maxBuffer: 256 << 20 }),
+  );
+}
+
+/** The engine's answer from CPython for one request. */
 function cpython(design: string, m: string | Record<string, number>): unknown {
-  const code = `import json, sys; sys.path.insert(0, ${JSON.stringify(ENGINE)}); from dressgen import web; print(web.generate(${JSON.stringify(design)}, json.loads(${JSON.stringify(JSON.stringify(m))})))`;
-  return JSON.parse(execFileSync("python3", ["-c", code], { encoding: "utf8", maxBuffer: 64 << 20 }));
+  const req = typeof m === "string" ? { design, size: m } : { design, measurements: m };
+  return python("from dressgen import api; print(json.dumps(api.draft(json.load(sys.stdin))))", req);
+}
+
+function textsIn(o: unknown, out: ApiText[] = []): ApiText[] {
+  if (Array.isArray(o)) o.forEach((x) => textsIn(x, out));
+  else if (o && typeof o === "object") {
+    if ("code" in o && "values" in o) out.push(o as ApiText);
+    else Object.values(o).forEach((x) => textsIn(x, out));
+  }
+  return out;
 }
 
 /** Largest difference between numbers at the same place; throws when the structures differ. */
@@ -62,13 +82,37 @@ function maxDiff(a: unknown, b: unknown, at = ""): number {
 describe("chart sizes", () => {
   it("are served unchanged from the engine", () => {
     if (!fs.existsSync(path.join(PUB, "data"))) return; // `npm run engine` copies them
-    for (const f of fs.readdirSync(DATA))
+    for (const f of fs.readdirSync(DATA).filter((f) => f !== "strings_en.json"))
       expect(fs.readFileSync(path.join(PUB, "data", f))).toEqual(fs.readFileSync(path.join(DATA, f)));
+  });
+  it("cover every precomputed height for D1 to D4", () => {
+    const heights = apiMeta().precomputed;
+    expect(heights).toEqual(["104", "110", "116", "122", "128", "134", "140", "146", "152"]);
+    for (const d of DESIGNS) for (const h of heights) expect(apiDraft(d, h).size).toBe(h);
   });
   it.skipIf(!hasCPython)("match a fresh CPython run of the engine exactly", () => {
     for (const d of DESIGNS)
       for (const s of ["110", "122", "152"])
         expect(cpython(d, s)).toEqual(JSON.parse(fs.readFileSync(path.join(DATA, `${d}_${s}.json`), "utf8")));
+  });
+});
+
+describe("engine text codes", () => {
+  const texts = [
+    ...textsIn(apiMeta()),
+    ...DESIGNS.flatMap((d) => ["104", "152"].flatMap((s) => textsIn(apiDraft(d, s)))),
+  ];
+  it("all have an English template in the engine namespace", () => {
+    expect(texts.length).toBeGreaterThan(1000);
+    expect(texts.filter((x) => tt(x) === x.code).map((x) => x.code)).toEqual([]);
+  });
+  it.skipIf(!hasCPython)("render to the same English as the engine", () => {
+    const want = python(
+      "from dressgen import api; print(json.dumps([api.render(t) for t in json.load(sys.stdin)]))",
+      texts,
+    ) as string[];
+    const diff = texts.map((x, i) => [tt(x), want[i]]).filter(([a, b]) => a !== b);
+    expect(diff).toEqual([]);
   });
 });
 
@@ -94,11 +138,11 @@ describe.skipIf(!hasWheels || !hasCPython)("Pyodide engine (the worker's runtime
     py.FS.mkdirTree("/home/pyodide/dressgen");
     for (const f of manifest.files)
       py.FS.writeFile(`/home/pyodide/dressgen/${f}`, fs.readFileSync(path.join(PUB, "engine", "dressgen", f), "utf8"));
-    py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.web");
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.api");
     for (const d of DESIGNS) {
-      py.globals.set("_m", JSON.stringify(CUSTOM));
+      py.globals.set("_r", JSON.stringify({ design: d, measurements: CUSTOM }));
       const out = JSON.parse(
-        String(py.runPython(`import json, dressgen.web as W; W.generate(${JSON.stringify(d)}, json.loads(_m))`)),
+        String(py.runPython(`import json, dressgen.api as A; json.dumps(A.draft(json.loads(_r)))`)),
       );
       const diff = maxDiff(out, cpython(d, CUSTOM));
       expect(diff).toBeLessThanOrEqual(0.01); // cm: 0.1 mm

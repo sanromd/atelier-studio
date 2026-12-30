@@ -14,7 +14,7 @@ Status: milestone 1a (studio core) is built: the D1 to D4 example dresses at thr
 
 ## Run it
 
-Needs Node.js 22 or later, git, and Python 3 with numpy and shapely (Python is only for the tests and `tools/export_engine_extras.py`).
+Needs Node.js 22 or later, git, and Python 3 with numpy and shapely (Python is only for the tests and `tools/export_engine_extras.py`, which exports the measurement ranges and check cases).
 
 ```
 git clone --recurse-submodules https://github.com/sanromd/atelier-studio.git

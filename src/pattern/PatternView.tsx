@@ -1,8 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import extras from "../data/engine-extras.json";
 import { pyodideEngine } from "../engine/pyodideEngine";
-import type { EngineDraft, Piece, Placement } from "../engine/types";
+import type { Draft, EngineMeta, Piece, Placement } from "../engine/types";
 import type { DraftState } from "../app/draft";
 import { engineInput } from "../app/draft";
 import { useStudio } from "../app/store";
@@ -12,8 +11,6 @@ import { PieceSvg } from "./PieceSvg";
 import { downloadText, pieceFileSvg, shapesSvg, svgDocument, testSquareSvg } from "./svg";
 import { nestSheets, pageGeometry, squareBox } from "../output/print/layout";
 import { bounds, placeMap, placeTransform } from "./geometry";
-
-type Extras = typeof extras;
 
 export function PatternView({ ds }: { ds: DraftState }) {
   const { t } = useTranslation();
@@ -48,19 +45,18 @@ export function PatternView({ ds }: { ds: DraftState }) {
         <p className="hint">{t("pattern.legend")}</p>
       </section>
       <Checks d={d} />
-      <SewingTables d={d} extras={extras} />
+      <SewingTables d={d} />
       <Embroidery d={d} />
-      <Construction d={d} extras={extras} />
+      <Construction d={d} />
     </div>
   );
 }
 
-function Checks({ d }: { d: EngineDraft }) {
+function Checks({ d }: { d: Draft }) {
   const { t } = useTranslation();
   return (
     <section className="panel">
       <h2>{t("pattern.checks")}</h2>
-      <p className="hint">{t("app.engineText")}</p>
       <ul className="checks">
         {d.checks.map((c, i) => (
           <li key={i} className={c.ok ? "ok" : "fail"}>
@@ -68,6 +64,18 @@ function Checks({ d }: { d: EngineDraft }) {
           </li>
         ))}
       </ul>
+      {d.flags.length > 0 && (
+        <>
+          <h3>{t("pattern.flags")}</h3>
+          <ul className="warn" data-testid="engine-flags">
+            {d.flags.map((f, i) => (
+              <li key={i} className={f.severity}>
+                {f.text}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {d.warnings.length > 0 && (
         <>
           <h3>{t("pattern.warnings")}</h3>
@@ -93,7 +101,7 @@ function Checks({ d }: { d: EngineDraft }) {
               <tr key={k}>
                 <td>{m.label}</td>
                 <td className="num">{m.value.toFixed(1)}</td>
-                <td>{m.source}</td>
+                <td>{t(`pattern.src.${m.source}`)}</td>
               </tr>
             ))}
           </tbody>
@@ -103,34 +111,36 @@ function Checks({ d }: { d: EngineDraft }) {
   );
 }
 
-function SewingTables({ d, extras }: { d: EngineDraft; extras: Extras }) {
+function SewingTables({ d }: { d: Draft }) {
   const { t } = useTranslation();
-  const garments = new Set(extras.construction[d.design as keyof Extras["construction"]]?.map((s) => s.key) ?? []);
-  const ease = extras.ease.filter(
-    (e) => garments.has(e.garment) || (e.garment === "waistband" && garments.has("waistband")),
-  );
   return (
     <section className="panel">
       <h2>{t("pattern.ease")}</h2>
-      <table>
+      <table data-testid="ease-table">
         <thead>
           <tr>
             <th>{t("pattern.garmentCol")}</th>
             <th>{t("pattern.locationCol")}</th>
+            <th>{t("pattern.bodyCol")}</th>
             <th>{t("pattern.easeCol")}</th>
+            <th>{t("pattern.finishedCol")}</th>
           </tr>
         </thead>
         <tbody>
-          {ease.map((e, i) => (
+          {d.ease.map((e, i) => (
             <tr key={i}>
               <td>{e.garment}</td>
               <td>{e.location}</td>
-              <td className="num">{e.ease_cm.toFixed(1)}</td>
+              <td className="num">{e.body.toFixed(1)}</td>
+              <td className="num">
+                {e.ease.toFixed(1)}
+                {e.ratio !== undefined && ` (${t("pattern.ratio", { r: e.ratio.toFixed(2) })})`}
+              </td>
+              <td className="num">{e.finished.toFixed(1)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="hint">{t("pattern.easeNote")}</p>
       <h2>{t("pattern.fabricNeed")}</h2>
       <table>
         <thead>
@@ -145,7 +155,10 @@ function SewingTables({ d, extras }: { d: EngineDraft; extras: Extras }) {
           {d.fabrics.map((f) => (
             <tr key={f.fabric}>
               <td>{f.fabric}</td>
-              <td className="num">{f.width_cm}</td>
+              <td className="num">
+                {f.width_cm}
+                {f.width_source === "guess" && ` (${t("pattern.widthGuess")})`}
+              </td>
               <td className="num">{f.length_cm}</td>
               <td className="num">{f.buy_m}</td>
             </tr>
@@ -163,7 +176,7 @@ function SewingTables({ d, extras }: { d: EngineDraft; extras: Extras }) {
   );
 }
 
-function Embroidery({ d }: { d: EngineDraft }) {
+function Embroidery({ d }: { d: Draft }) {
   const { t } = useTranslation();
   const { size, wearers } = useStudio();
   const [msg, setMsg] = useState<string | null>(null);
@@ -171,7 +184,7 @@ function Embroidery({ d }: { d: EngineDraft }) {
     try {
       const meta = await loadMeta();
       const w = size.kind === "wearer" ? wearers.find((x) => x.id === size.wearerId) : undefined;
-      const m = w ? engineInput(w, meta).m : meta.standard[d.size as keyof typeof meta.standard];
+      const m = w ? engineInput(w, meta).m : d.size;
       setMsg(t("engine.loading"));
       const svg = await pyodideEngine.transfer(pl.key, pl.scale, { design: d.design }, m);
       downloadText(`${pl.key}_${d.size}_transfer_1to1.svg`, svg, "image/svg+xml");
@@ -222,15 +235,29 @@ function Embroidery({ d }: { d: EngineDraft }) {
   );
 }
 
-function Construction({ d, extras }: { d: EngineDraft; extras: Extras }) {
+function useMeta(): EngineMeta | null {
+  const [meta, setMeta] = useState<EngineMeta | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadMeta().then(
+      (m) => live && setMeta(m),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return meta;
+}
+
+function Construction({ d }: { d: Draft }) {
   const { t } = useTranslation();
-  const steps = extras.construction[d.design as keyof Extras["construction"]] ?? [];
+  const meta = useMeta();
   return (
     <section className="panel">
       <h2>{t("pattern.construction", { design: d.design })}</h2>
-      <p className="hint">{t("app.engineText")}</p>
-      {steps.map((s) => (
-        <details key={s.key}>
+      {d.assembly.map((s) => (
+        <details key={s.group}>
           <summary>{s.title}</summary>
           <ol>
             {s.steps.map((x, i) => (
@@ -241,9 +268,9 @@ function Construction({ d, extras }: { d: EngineDraft; extras: Extras }) {
       ))}
       <h3>{t("pattern.seamFinish")}</h3>
       <ul>
-        {extras.seam_finish.map((f) => (
+        {(meta?.seamFinishes ?? []).map((f) => (
           <li key={f.garment}>
-            <b>{f.garment}:</b> {f.finish}
+            <b>{f.garment}:</b> {f.text}
           </li>
         ))}
       </ul>
@@ -251,11 +278,11 @@ function Construction({ d, extras }: { d: EngineDraft; extras: Extras }) {
   );
 }
 
-function PieceDetail({ d, p, onBack }: { d: EngineDraft; p: Piece; onBack: () => void }) {
+function PieceDetail({ d, p, onBack }: { d: Draft; p: Piece; onBack: () => void }) {
   const { t } = useTranslation();
   const shapes = useMemo(() => shapesFor(p, d.size), [p, d.size]);
   const [x0, y0, x1, y1] = p.bounds;
-  const notches = p.edges.reduce((s, e) => s + e.notches.length, 0);
+  const notches = p.edges.flatMap((e) => e.notchGroups);
   const folds = p.edges.filter((e) => e.fold).map((e) => e.name);
   return (
     <section className="panel detail">
@@ -281,13 +308,31 @@ function PieceDetail({ d, p, onBack }: { d: EngineDraft; p: Piece; onBack: () =>
             <ul>
               {p.edges.map((e, i) => (
                 <li key={i}>
-                  {e.name}: {e.fold ? t("pattern.fold") : `${e.sa} cm`}
+                  {t("pattern.edgeLine", {
+                    edge: e.label,
+                    sa: e.fold ? t("pattern.fold") : t("pattern.cm", { v: e.sa }),
+                    seam: e.seamName,
+                    length: e.length.toFixed(1),
+                  })}
                 </li>
               ))}
             </ul>
           </dd>
           <dt>{t("pattern.notches")}</dt>
-          <dd>{t("pattern.notchCount", { count: notches })}</dd>
+          <dd>
+            {t("pattern.notchCount", { count: notches.length })}
+            <ul data-testid="notch-list">
+              {notches.map((n) => (
+                <li key={n.id}>
+                  {t("pattern.notchLine", {
+                    id: n.id,
+                    kind: t(`pattern.notchKind.${n.kind}`),
+                    mate: n.mate ?? t("pattern.notchNoMate"),
+                  })}
+                </li>
+              ))}
+            </ul>
+          </dd>
           <dt>{t("pattern.grain")}</dt>
           <dd>{p.grain ? t("pattern.grainYes") : t("pattern.grainNo")}</dd>
           <dt>{t("pattern.fold")}</dt>
@@ -306,7 +351,7 @@ function PieceDetail({ d, p, onBack }: { d: EngineDraft; p: Piece; onBack: () =>
 }
 
 /** All pieces on one true-size SVG sheet, 110 cm wide (plotter roll), with a test square. */
-function downloadSheet(d: EngineDraft) {
+function downloadSheet(d: Draft) {
   const g = pageGeometry(114, 10000, 2);
   const byCode = new Map(d.pieces.map((p) => [p.code, p]));
   const sheet = nestSheets(d.pieces, g, 2)[0];

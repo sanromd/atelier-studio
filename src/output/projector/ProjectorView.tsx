@@ -4,7 +4,6 @@ import type { DraftState } from "../../app/draft";
 import { useStudio } from "../../app/store";
 import { notConfirmedText } from "../../app/flags";
 import type { Piece, Pt } from "../../engine/types";
-import { parseCut } from "../../pattern/cut";
 import {
   type Box,
   type Place,
@@ -169,7 +168,7 @@ export function ProjectorView({ ds }: { ds: DraftState }) {
         </div>
         <ul className="piecelist">
           {d.pieces.map((p) => {
-            const c = parseCut(p.cut);
+            const c = p.cutRecord;
             const done = session.cut[p.code] ?? 0;
             const fold = !!openFold(p);
             return (
@@ -368,7 +367,7 @@ function Overlay(props: {
   };
   const markCut = () => {
     if (!target) return;
-    const n = parseCut(props.pieces.find((p) => p.code === target)!.cut).count;
+    const n = props.pieces.find((p) => p.code === target)!.cutRecord.count;
     const done = session.cut[target] ?? 0;
     setSession({ cut: { ...session.cut, [target]: done >= n ? 0 : done + 1 } });
   };
@@ -490,7 +489,7 @@ function Overlay(props: {
     shown.forEach(({ p, place }, i) => {
       const V = placeMap(place);
       const PT = (q: Pt) => T(V(q));
-      const doneAll = (session.cut[p.code] ?? 0) >= parseCut(p.cut).count;
+      const doneAll = (session.cut[p.code] ?? 0) >= p.cutRecord.count;
       // on the table: the first three label lines (code and name, size, cut); the engine's small notes stay in print
       const label = pieceLabel(p, props.size);
       const shapes: Shape[] = pieceShapes({ ...p, labels: [] }, { lines: label.lines.slice(0, 3) });

@@ -2,7 +2,7 @@
 // Pyodide engine worker: runs the folk-dress-atelier Python engine (dressgen) in the browser.
 // Created once by src/engine/pyodideEngine.ts; never create it inside a React component.
 import * as Comlink from "comlink";
-import type { EngineDraft, GarmentSpec, Measurements } from "./types";
+import type { ApiDraft, ApiError, GarmentSpec, Measurements } from "./types";
 
 interface PyodideLike {
   loadPackage(names: string[]): Promise<unknown>;
@@ -34,7 +34,7 @@ async function load(): Promise<PyodideLike> {
     if (!r.ok) throw new Error(`engine file missing: ${f}`);
     py.FS.writeFile(`/home/pyodide/dressgen/${f}`, await r.text());
   }
-  py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.web");
+  py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.api, dressgen.web");
   return py;
 }
 
@@ -49,18 +49,19 @@ function engine(): Promise<PyodideLike> {
 async function call(expr: string, args: unknown): Promise<string> {
   const py = await engine();
   py.globals.set("_args", JSON.stringify(args));
-  return String(py.runPython(`import json, dressgen.web as W\n_a = json.loads(_args)\n${expr}`));
+  return String(py.runPython(`import json, dressgen.api as A, dressgen.web as W\n_a = json.loads(_args)\n${expr}`));
 }
 
 const api = {
   async ready(): Promise<void> {
     await engine();
   },
-  async draft(spec: GarmentSpec, m: Measurements): Promise<EngineDraft> {
-    return JSON.parse(await call("W.generate(_a['did'], _a['m'])", { did: spec.design, m })) as EngineDraft;
+  async draft(spec: GarmentSpec, m: Measurements): Promise<ApiDraft | ApiError> {
+    const req = { design: spec.design, measurements: m };
+    return JSON.parse(await call("json.dumps(A.draft(_a))", req)) as ApiDraft | ApiError;
   },
-  async transfer(key: string, scale: number, spec: GarmentSpec, m: Measurements): Promise<string> {
-    return call("W.transfer(_a['key'], _a['scale'], _a['did'], _a['m'])", { key, scale, did: spec.design, m });
+  async transfer(key: string, scale: number, spec: GarmentSpec, size: string | Measurements): Promise<string> {
+    return call("W.transfer(_a['key'], _a['scale'], _a['did'], _a['m'])", { key, scale, did: spec.design, m: size });
   },
 };
 

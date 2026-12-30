@@ -38,8 +38,9 @@ export const DERIVED = new Set(["neck", "upper_arm", "wrist", "head"]);
 export const today = (): string => new Date().toISOString().slice(0, 10);
 
 /**
- * Suggested values for a body height: chart rows where the engine has them (110, 122, 152), otherwise a linear
- * interpolation between the two nearest chart heights, or an extrapolation from the nearest two outside them.
+ * Suggested values for a body height: the chart row at a chart height (the engine's size table, 92 to 170 cm in
+ * 6 cm steps), otherwise a linear interpolation between the two nearest chart heights, or an extrapolation from
+ * the nearest two outside them.
  * Neck, upper arm, wrist, and head are always estimates.
  */
 export function suggestForHeight(meta: EngineMeta, height: number): Record<string, MeasureValue> {

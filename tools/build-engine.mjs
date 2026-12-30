@@ -1,6 +1,7 @@
 // Copy the engine into public/ so the app can serve it from its own site (plan section 10.1, task 1).
 //
-//   public/data/            precomputed chart sizes (D1-D4 at 110, 122, 152) and meta.json, from engine/webapp/data
+//   public/data/            precomputed chart sizes in the dressgen.api format (D1-D4 at the heights in meta.json
+//                           "precomputed"), meta.json, and strings_en.json, from engine/webapp/data/api
 //   public/engine/dressgen/ the Python files the browser engine needs (meta.json lists them)
 //   public/engine/manifest.json  engine commit and file list
 //   public/pyodide/         Pyodide core (npm package) and the numpy and shapely wheels (+ dependencies)
@@ -33,12 +34,12 @@ function copy(src, dst) {
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 // ---- engine files and chart data
-const dataSrc = path.join(engineDir, "webapp", "data");
+const dataSrc = path.join(engineDir, "webapp", "data", "api");
 if (!fs.existsSync(path.join(dataSrc, "meta.json")))
-  fail("engine/webapp/data/meta.json not found. Run `git submodule update --init` first.");
+  fail("engine/webapp/data/api/meta.json not found. Run `git submodule update --init` first.");
 fs.rmSync(path.join(pub, "data"), { recursive: true, force: true });
 fs.rmSync(path.join(pub, "engine"), { recursive: true, force: true });
-for (const f of fs.readdirSync(dataSrc).filter((f) => f.endsWith(".json")))
+for (const f of fs.readdirSync(dataSrc).filter((f) => f.endsWith(".json") && f !== "strings_en.json"))
   copy(path.join(dataSrc, f), path.join(pub, "data", f));
 const meta = JSON.parse(fs.readFileSync(path.join(dataSrc, "meta.json"), "utf8"));
 for (const f of meta.engine_files) copy(path.join(engineDir, "dressgen", f), path.join(pub, "engine", "dressgen", f));

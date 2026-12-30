@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestone 1a is built. Engine work E1 is built and in review (folk-dress-atelier PR #4); the app reads the engine through `dressgen.api`. Milestone 1b is next.
+Status: approved by the owner, 30 December 2026. Milestone 1a and engine work E1 are built; the app reads the engine through `dressgen.api`. Milestone 1b is next.
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -16,30 +16,30 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 
 ## 2. What exists today (verified by reading the repositories)
 
-- **Engine:** `folk-dress-atelier/dressgen` at commit 937d298, Python, about 6800 lines. Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. 33 tests passed on 29 December 2026.
+- **Engine:** `folk-dress-atelier/dressgen`, Python, about 7900 lines, with the JSON entry point `dressgen.api` (folk-dress-atelier docs/api.md). Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. The engine tests pass, including the golden-file regression (section 8.3).
 - **Main limitation:** the four designs D1 to D4 are hard-coded in `designs.pieces()` as Python branches. There is no data format that says "this bodice with this neckline and this skirt". The component library (section 8) fixes this.
-- **Web app:** `folk-dress-atelier/webapp`, plain JavaScript, about 44 kB, plus 432 kB of precomputed JSON for D1 to D4 at three sizes. It drafts custom measurements with Pyodide, downloads true-size SVG, and has a projector mode with four-corner calibration. It moves to atelier-studio as the starting point.
+- **Web app:** atelier-studio (this repository) is the web app. `folk-dress-atelier/webapp` stays as a plain-JavaScript viewer for the four example designs.
 - **Skills and agents:** seven skills and five agents. They stay in the atelier and keep working without the app.
 
-## 3. What the engine already emits for sewing (verified, read in the code and the JSON)
+## 3. What the engine emits for sewing (verified, read in the code and the JSON)
 
-| Item | Engine today | Gap for the app |
+| Item | Engine | Gap for the app |
 |---|---|---|
-| Seam allowance | Per edge (`Edge.sa`, cm); cutting outline offset with mitred corners. Values in the booklet: 1.0 cm general, 1.5 cm on side and centre-back seams (growth), 0.6 cm on necklines and armholes, hems 1 to 4 cm. | No seam type per edge; the allowance is a bare number, not derived from the seam type. |
-| Notches | Per edge as arc-length positions; the web JSON gives position and normal. The booklet convention is single notch = front, double = back. | The JSON does not say single or double, and does not pair a notch with its partner on the other piece. |
-| Grainline | Per piece, two points; the cutting layout turns pieces to the selvedge. | Bias and cross-grain are only in the cut text. |
-| Fold lines | Per edge (`fold`), plus internal lines of style `fold` (63 in the chart JSON). | None. |
+| Seam allowance | Per edge (`Edge.sa`, cm); cutting outline offset with mitred corners. Values: 1.0 cm general, 1.5 cm on side and centre-back seams (growth), 0.6 cm on necklines and armholes, hems 1 to 4 cm. | The allowance stays as drafted; a flag shows when it is below the minimum of the edge's seam type. |
+| Seam types | Per edge from the user's equipment (`dressgen/sewing.py`), with fallbacks (overlocker, then zigzag, then hand). | None. |
+| Notches | Per edge as arc-length positions, grouped into single, double, and triple notches, each paired with its mate on the other piece across a 1:1 join. | None. |
+| Grainline | Per piece, two points; the cut record says bias. | None. |
+| Fold lines | Per edge (`fold`), plus internal lines of style `fold`. | None. |
 | Other lines and marks | Internal lines `place` (placement), `gather`, `adjust` (lengthen or shorten); marks such as `button`. | No dart lines yet (no darts in D1 to D4). |
-| Cut counts | Free text, for example "Cut 2 (mirror)", "Cut 1 on fold", "Cut 4 (one per quarter)", "+ 1 lining"; `layout.copies()` reads the number with a regular expression. | Needs a structured record: count, mirror, on fold, bias, layer (self, lining, interfacing). |
-| Piece labels | Code (for example D1-B1), name, size, and a seam-allowance summary, as English strings. | Strings must become codes plus parameters for i18n. |
-| Ease | Block parameters: chest ease 8 cm by default, 10 cm on the blouse, sleeve-cap ease 1.2 cm. | No ease table in the output. |
-| Fabric requirement | `layout.yardage()`: fabric width 140 or 150 cm guessed from the fabric name, shelf packing with 1 cm gaps, a 5 cm frame margin around embroidered pieces, plus 10 %, rounded up to 0.1 m. | Width should come from the user's fabric; no shrinkage allowance. |
-| Seam finishes | `seamstress.SEAM_FINISH`: one line of text per garment. | Not per seam; not structured. |
-| Assembly steps | `seamstress.SEWING`: steps in Simplified Technical English per garment type, listed per design in `GARMENT_STEPS` (D1 to D4 only). | No figures; not generated from components; English text only. |
-| Checks | Head through the huipil neck (head + 5 cm), hem clearance 15 cm, ribbon ends 35 cm, gorset straps inside the blouse shoulder. | Messages are English strings; no tolerance budget. |
+| Cut counts | Structured cut record: count, mirror, on fold, bias, lining, and interfacing layers, plus the English text as a code. | None. |
+| Piece labels and messages | Codes with parameters; the English table is `webapp/data/api/strings_en.json`. | None. |
+| Ease | Ease table per draft (body and finished values); the defaults are `EASE` in `dressgen/garments.py`. | None. |
+| Fabric requirement | `layout.yardage()`: width and shrinkage from the user's fabric (width guessed from the fabric name when not given, and flagged), shelf packing with 1 cm gaps, a 5 cm frame around embroidered pieces, plus 10 %, rounded up to 0.1 m. | None. |
+| Seam finishes | One text per garment (`seam_finishes` in the API meta). | Not per seam. |
+| Assembly steps | Steps in Simplified Technical English per garment type, as codes, listed per design (D1 to D4 only). | No figures; not generated from components. |
+| Checks | Head through the huipil neck (head + 5 cm), hem clearance 15 cm, ribbon ends 35 cm, gorset straps inside the blouse shoulder, seam lengths of joined edges; messages as codes. | No tolerance budget. |
 | A4 tiles | `tile_pdf()`: A4 portrait, 1 cm printer margin, 1 cm overlap with dashed guides, tile names A1, A2, and so on, a 10 cm test square on tile A1. | A4 only. The app tiles on any page size the user picks (section 7.1). |
 | Plotter | `a0_pdf()` writes the whole packed sheet at 1:1. The sheets are 132 to 197 cm wide and 134 to 277 cm long (computed from the SVG headers of D1 to D4). | Larger than A0 (84.1 × 118.9 cm, ISO 216; recalled, high), the size print houses use. Needs sheets laid out by the user (section 7.1). |
-| Projector | One piece at a time; a large piece is split into sections that share 3 cm. Calibration drags four corners onto a reference rectangle (default 40 × 30 cm, size entered by the user), and each section is the size of that rectangle (verified, `webapp/app.js`). | Needs the area the projector covers, entered by the user, and one or several selected pieces at once within it (section 7.2). |
 
 ## 4. Architecture
 
@@ -113,14 +113,12 @@ interface Draft {
 
 The Python side gets one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line call the same function. Chart sizes stay precomputed JSON, so the app shows them without loading Pyodide.
 
-### 4.5 Hosting: Cloudflare Pages
+### 4.5 Hosting: Cloudflare Workers
 
 - **Reason:** the vision stages need cross-origin isolation, and GitHub Pages cannot set custom response headers (recalled, high). Multi-threaded ONNX Runtime Web needs the page to be cross-origin isolated, which needs the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers; without them ONNX Runtime Web runs single-threaded (verified for the condition, ONNX Runtime docs; the headers are recalled, high). Pyodide itself does not need cross-origin isolation (recalled, high).
-- **Cloudflare Pages, free plan:** a `_headers` file sets any header for any path, up to 100 rules (verified, Cloudflare docs); 25 MiB per file, 20,000 files per site, 500 builds per month (verified, Cloudflare docs); a preview address for each branch (recalled, high). Deploy with Cloudflare's Git integration: Cloudflare builds each push to `main` for the live site and each pull request for a preview address. No API token is needed and none passes through Claude sessions.
+- **Cloudflare, free plan:** a `_headers` file sets any header for any path, up to 100 rules (verified, Cloudflare Pages docs; Workers static assets read the same file, recalled, high); 25 MiB per file (verified for Pages, Cloudflare docs; the same limit for Workers static assets is recalled, high). The repository is a Cloudflare Worker with Workers Builds: each push to `main` updates the live site, https://atelier-studio.s5fjt2rvcn.workers.dev, and each pull request gets a preview build. `wrangler.jsonc` serves the static assets from `dist/` with the `_headers` file; pull request builds run `wrangler versions upload`, which needs that file (verified with wrangler 4.177.0, dry run). No API token passes through Claude sessions.
 - **Consequence of the 25 MiB limit:** the MobileSAM encoder is 28.0 MB (26.7 MiB, computed), over the limit. Quantised to 8 bits it is about a quarter of that (inferred). Plan: quantise models, and fetch any large file from Hugging Face with CORS, which cross-origin isolation allows (recalled, medium).
 - **Pyodide files:** self-host the Pyodide core and the numpy and shapely wheels with the app, so the engine does not depend on a CDN and the files fall under the same headers. The Pyodide npm package is 13.9 MB unpacked (verified, npm registry, version 314.0.8, MPL-2.0); the numpy and shapely wheels were not measured.
-- **Connection (owner):** the owner has a Cloudflare account. When milestone 1a has its first build, the owner connects the repository in the Cloudflare dashboard (Workers and Pages, create a Pages project, connect to Git, choose `sanromd/atelier-studio`) with build command `npm run build`, output folder `dist`, and production branch `main`. The menu names are recalled (medium) and are checked at that step. The `_headers` file in the repository sets the cross-origin isolation headers.
-- **As built (30 Dec 2026):** the owner connected the repository as a Cloudflare Worker with Workers Builds, not as a Pages project; the live site is https://atelier-studio.s5fjt2rvcn.workers.dev. `wrangler.jsonc` sets static assets from `dist/` with the same `_headers` file, so the reasons and headers above still hold. Pull request builds run `wrangler versions upload`, which fails without that file (verified with wrangler 4.177.0, dry run).
 
 ### 4.6 Data model of a design project
 
@@ -195,11 +193,11 @@ Example (computed from the proposed values): two side seams cross the chest; eac
 
 Head, neck, upper arm, chest, waist, leg lengths, wrist, and every other body measurement are entered by the user. None is hard-coded for a wearer.
 
-- **Engine today (verified, `dressgen/sizes.py` at 937d298):** custom drafting requires height, chest, waist, hip, back waist length, arm length, shoulder length, and waist to floor. Neck, upper arm, wrist, and head are optional; when they are missing, the engine estimates them from chest or height and adds a warning. Range checks (`RANGES`) and consistency checks (waist against chest, hip against waist, back waist against height) already exist.
+- **Engine (verified, `dressgen/sizes.py`):** custom drafting requires height, chest, waist, hip, back waist length, arm length, shoulder length, and waist to floor. Neck, upper arm, wrist, and head are optional; when they are missing, the engine estimates them from chest or height and adds a warning. Range checks (`RANGES`) and consistency checks (waist against chest, hip against waist, back waist against height) exist.
 - **Fields:** height, chest, waist, hip, back waist length (C7 to waist), shoulder length, arm length, upper arm, wrist, neck, head, waist to floor, and the finished skirt length; later, for separates and adults, inside leg, waist to knee, crotch depth, and bust measurements. The form shows only the fields the current garment needs, and lists any field that a later step will need.
 - **How to measure:** each field has a short instruction (the engine's text today) and a figure that shows where the tape goes, drawn for the app.
 - **Standard sizes as a starting point:** the user can pick a standard children's size by height. The app fills every field with that size's values as greyed suggestions, and the user confirms or replaces each one. European children's sizes are named by body height in cm (EN 13402; recalled, medium) and come in 6 cm steps: 92, 98, 104, 110, 116, 122, 128, 134, 140, and so on. Sizes such as 120 are not steps, so the picker shows the steps clearly. It also takes any height, in which case values are interpolated between the two nearest sizes and marked as interpolated.
-- **Size table source:** the engine's sizes come from the Ottobre design size charts: pre-schoolers 92 to 122 cm and girls 128 to 170 cm (verified, `dressgen/sizes.py` and the girls chart: 128 to 170 cm in 6 cm steps, with chest, waist, hip, back waist length, arm length, outside leg length, and shoulder length). The engine holds every row of both charts (E1). Neck, upper arm, wrist, and head are not in the charts; the engine derives them from chest or height (inferred formulas), so they always show as estimates, never as table values.
+- **Size table source:** the engine's sizes come from the Ottobre design size charts: pre-schoolers 92 to 122 cm and girls 128 to 170 cm (verified, `dressgen/sizes.py` and the girls chart: 128 to 170 cm in 6 cm steps, with chest, waist, hip, back waist length, arm length, outside leg length, and shoulder length). The engine holds every row of both charts. Neck, upper arm, wrist, and head are not in the charts; the engine derives them from chest or height (inferred formulas), so they always show as estimates, never as table values.
 - **Size range:** the picker offers 104 to 140 cm first, the range that custom drafting is tested on today; sizes outside it open after the regression grid (section 8.3) covers them.
 - **Suggestions:** a value from a size table, or an engine estimate, appears greyed with its source and needs one action from the user to confirm or replace it. The app drafts with suggested values for a preview, but every pattern view, sheet, and projector session shows a "measurement not confirmed" flag until all the values that the garment uses are confirmed.
 - **Checks:** range checks and consistency checks run as the user types; a value outside the range gives a warning, not a block. A value that differs by more than a set step from the last saved value of the same wearer asks for a second look (growth is expected; a typing error is more likely, inferred).
@@ -274,8 +272,8 @@ Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sl
 
 ### 8.3 Regression rule
 
-1. Before the refactor starts, freeze golden JSON from the engine at a fixed commit: every piece of D1 to D4 at sizes 110, 122, and 152, plus custom drafts at 104, 116, 128, and 140 cm.
-2. After the refactor, D1 to D4 are written as specs, and each piece must meet all of these: symmetric Hausdorff distance at most 1 mm between old and new sewing outlines and between old and new cutting outlines; each seam length within 0.5 mm; notch positions within 1 mm; grain angle within 0.5°; cut records, fold flags, and seam allowances identical.
+1. Golden JSON in folk-dress-atelier `tests/golden/` holds the approved patterns: every piece of D1 to D4 at sizes 110, 122, and 152, plus custom drafts at 104, 116, 128, and 140 cm. A pattern change replaces only the pieces it changes, after the owner approves it.
+2. When D1 to D4 are written as specs, each piece must meet all of these against the golden JSON: symmetric Hausdorff distance at most 1 mm between the sewing outlines and between the cutting outlines; each seam length within 0.5 mm; notch positions within 1 mm; grain angle within 0.5°; cut records, fold flags, and seam allowances identical.
 3. New combinations: the first component set has 4 × 6 × 3 × 6 × 4 × 5 × 3 = 25,920 combinations, or 129,600 drafts at five sizes (computed). That is too many to run on every change. Instead: a compatibility table removes invalid pairs (for example a frill collar on a boat neck); pairwise sampling covers every pair of component types (about 40 combinations, inferred); a size grid covers 104 to 140 cm in 6 cm steps plus the chart sizes. Every sampled draft must pass the seam checks and the assembly checks.
 
 ## 9. Element recognition (vision), after the pilot
@@ -314,7 +312,7 @@ Order note: phases 7 and 8 can swap if the pilot user wants adult garments befor
 Tasks:
 
 1. Add folk-dress-atelier as the submodule `engine/`; add a build step that copies the engine files and the precomputed chart JSON.
-2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests; the `_headers` file for Cloudflare Pages; a note in README.md with the build settings for the owner's Git connection.
+2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests; the `_headers` file for Cloudflare; a note in README.md with the build settings for the owner's Git connection.
 3. Port the atelier web app into `src/pattern/` and `src/output/` as React components: piece views (SVG), downloads, projector, calibration, and the geometry tests.
 4. Write `PyodideEngine` as a Comlink worker singleton; self-host Pyodide, numpy, and shapely; chart sizes stay precomputed JSON.
 5. Build the measurement form and wearer profiles (section 5.5): user inputs for every field the garment needs, how-to-measure text and figure, size-table values as suggestions only, range and consistency checks, the "measurement not confirmed" flag, and saved profiles per wearer.
@@ -385,4 +383,4 @@ These wait for evidence from the pilot (phase 3): more components for the first 
 - Roboflow, commercially usable detection models: https://roboflow.com/blog/best-commercially-usable-object-detection-models
 - WebGPU in major browsers: https://web.dev/blog/webgpu-supported-major-browsers
 - Notch by Good Morning Pins (projector cutting workflow, inspiration only): https://notch.goodmorningpins.com
-- Engine code read: folk-dress-atelier at commit 937d298 (`geom.py`, `layout.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`, `webapp/`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.
+- Engine code read: folk-dress-atelier main (`geom.py`, `layout.py`, `sewing.py`, `api.py`, `sizes.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`, `webapp/`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.

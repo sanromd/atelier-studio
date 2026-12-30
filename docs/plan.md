@@ -298,7 +298,7 @@ Each phase ends with a PR, tests, and a short demo note. Engine changes are made
 | E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; a report of the measurement values used and their source; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
 | 1b. Studio inspiration | Inspiration board, manual marker, palettes, `brief.md` export and import, project file export and import | section 10.2 |
 | 2. Component library: children's dresses | Spec format, components, seam checks, assembly steps with figures, tolerance stack-up, equipment-based seam types; component picker and live flat in the app; D1 to D4 as specs | regression rule (section 8.3); assembly checks (section 6) |
-| 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; review findings become issues; a note on whether vision would have helped |
+| 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; every review finding is fixed; a note on whether vision would have helped |
 | 4. Click-to-segment (only if the pilot asks) | Stage B in a worker | timing on the target desktops; mask overlap against hand-drawn masks on 30 test images |
 | 5. Labels and parameters (only if the pilot asks) | Stages C and D | precision and recall per class; parameter error on 30 hand-measured images |
 | 6. Children's separates | Tops, skirts, and trousers as components | as phase 2 |

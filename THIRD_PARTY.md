@@ -25,7 +25,7 @@ The pattern engine (folk-dress-atelier, MIT for code) runs in a Web Worker on Py
 | shapely 2.1.2 wheel for Pyodide | BSD-3-Clause | https://github.com/shapely/shapely |
 | GEOS, linked inside the shapely wheel | LGPL-2.1 | https://github.com/libgeos/geos |
 
-The PSF licence is permissive but is not on the allowlist in CLAUDE.md; it comes with Pyodide as part of the same runtime, so it is listed here under the same exception (inferred reading of the rule; the owner may want to confirm it).
+The PSF licence is on the allowlist in CLAUDE.md for unmodified bundled libraries.
 
 ## Fonts
 

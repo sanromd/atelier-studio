@@ -350,7 +350,7 @@ Acceptance criteria: a board with 5 images, 8 regions, and a 5-colour palette sa
 
 MIT for code and CC BY 4.0 for patterns, charts, documents, and other content. The option to move to AGPL-3.0 later stays open.
 
-- **Allowlist for what we add:** MIT, BSD, Apache 2.0, and CC BY 4.0, each listed in `THIRD_PARTY.md`.
+- **Allowlist for what we add:** MIT, BSD, Apache 2.0, and CC BY 4.0, each listed in `THIRD_PARTY.md`. The PSF licence is also allowed for unmodified bundled libraries, such as the CPython standard library inside Pyodide.
 - **Exception for unmodified runtime libraries:** the engine runs on Pyodide (MPL-2.0; verified, npm) and shapely, whose GEOS library is LGPL-2.1 (recalled, high). Both are used unmodified and loaded as separate files, which these licences allow in an MIT app if their notices and source links are kept (recalled, medium; not legal advice). They are listed in `THIRD_PARTY.md` with links to their source. Any change to these libraries, or any other copyleft licence, needs the owner's approval first.
 - **Not allowed:** Ultralytics YOLO (AGPL-3.0 for code and trained models; verified); RF-DETR variants under PML 1.0 and D-FINE checkpoints trained on Objects365 (verified, vendor blog).
 - **Keeping the AGPL-3.0 option open:** the owner can relicense code he wrote; versions already published under MIT stay MIT. A sign-off line (DCO) certifies where a change comes from but is a weak licence grant (recalled, medium). So: write a short contributor licence agreement (CLA) that grants the right to relicense, and accept outside pull requests only after it is in place. Until then, the relicensing clause in `CONTRIBUTING.md` stays as a statement of intent.

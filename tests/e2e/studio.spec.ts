@@ -37,6 +37,15 @@ test("measurements: suggestions are flagged until confirmed, and the worker draf
   // the engine runs in the Pyodide worker: first load downloads Pyodide, numpy, and shapely
   await expect(page.getByTestId("draft-size")).toContainText("Size custom", { timeout: 150_000 });
   await expect(page.getByTestId("piece-cards").locator(".card")).toHaveCount(15);
+  // the flag is printed on every page and shown in the projection too
+  await page.getByTestId("nav-print").click();
+  await expect(page.locator(".pagepreview")).toContainText("Measurement not confirmed");
+  await page.getByTestId("nav-project").click();
+  await page.getByTestId("calibrate").click();
+  await page.getByTestId("save-calibration").click();
+  await page.getByTestId("open-projector").click();
+  await expect(page.getByTestId("proj-not-confirmed")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByTestId("nav-measure").click();
   for (const k of [
     "height",

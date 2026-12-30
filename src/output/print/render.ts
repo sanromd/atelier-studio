@@ -120,11 +120,28 @@ function headerShapes(pg: PageModel): Shape[] {
     { type: "text", at: [x, y + 0.75], size: 0.3, text: pg.header[1], anchor: "start" },
     {
       type: "text",
-      at: [x, y + HEADER - 0.12],
+      at: [x, y + 1.05],
       size: 0.25,
       text: list.length > maxChars ? list.slice(0, maxChars - 1) + "…" : list,
       anchor: "start",
     },
+    // the "measurement not confirmed" flag goes on every page (plan section 5.5); it is never hidden
+    ...(pg.warning
+      ? [
+          {
+            type: "text" as const,
+            at: [x, y + HEADER - 0.13] as [number, number],
+            size: 0.28,
+            text:
+              pg.warning.length > maxChars * 0.9
+                ? pg.warning.slice(0, Math.floor(maxChars * 0.9) - 1) + "…"
+                : pg.warning,
+            bold: true,
+            color: "#a51d2d",
+            anchor: "start" as const,
+          },
+        ]
+      : []),
   ];
 }
 

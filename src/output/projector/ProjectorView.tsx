@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DraftState } from "../../app/draft";
 import { useStudio } from "../../app/store";
+import { notConfirmedText } from "../../app/flags";
 import type { Piece, Pt } from "../../engine/types";
 import { parseCut } from "../../pattern/cut";
 import {
@@ -234,6 +235,7 @@ export function ProjectorView({ ds }: { ds: DraftState }) {
           size={d.size}
           session={session}
           setSession={setSession}
+          warning={notConfirmedText(ds)}
         />
       )}
     </div>
@@ -247,6 +249,8 @@ function Overlay(props: {
   size: string;
   session: CutSession;
   setSession(p: Partial<CutSession>): void;
+  /** Shown in the projection whenever it is set; never hidden (plan section 5.5). */
+  warning: string | null;
 }) {
   const { t } = useTranslation();
   const pj = useStudio((s) => s.projector);
@@ -576,6 +580,11 @@ function Overlay(props: {
 
   return (
     <div className={`overlay${fade ? " faded" : ""}`} data-testid="overlay">
+      {props.warning && (
+        <p className="projwarn" data-testid="proj-not-confirmed">
+          {props.warning}
+        </p>
+      )}
       <svg
         ref={svgRef}
         className="projsvg"

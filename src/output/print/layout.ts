@@ -6,7 +6,7 @@ import type { Piece, Pt } from "../../engine/types";
 import { type Box, type Place, bounds, placeMap, placedBounds, polygonsOverlap } from "../../pattern/geometry";
 
 /** Header and footer strips inside the printable area (title, page number; scale bar, legend). */
-export const HEADER = 1.2;
+export const HEADER = 1.55;
 export const FOOTER = 1.4;
 /** Size of the test square and the space kept for it on a sheet. */
 export const SQUARE = 10;

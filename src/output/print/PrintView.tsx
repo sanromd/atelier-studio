@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DraftState } from "../../app/draft";
 import { useStudio } from "../../app/store";
+import { notConfirmedPrintText } from "../../app/flags";
 import type { Piece, Pt } from "../../engine/types";
 import { bounds, placeMap, placeTransform, placedBounds } from "../../pattern/geometry";
 import { shapesFor } from "../../pattern/labels";
@@ -84,6 +85,7 @@ export function PrintView({ ds }: { ds: DraftState }) {
     dims: plan.dims,
     byCode,
     shapesOf: (p) => shapesFor(p, d.size),
+    warning: notConfirmedPrintText(ds) ?? undefined,
   });
   const pageName = s.page === "custom" ? `${s.customW} × ${s.customH} cm` : s.page;
   const result = [...s.results].reverse().find((r) => r.printer === s.printer && r.page === pageName);

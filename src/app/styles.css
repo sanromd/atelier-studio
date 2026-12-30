@@ -298,3 +298,15 @@ td.num {
 .projbar button.primary {
   background: #5b3a29;
 }
+.projwarn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  margin: 0;
+  z-index: 1;
+  color: #ff6b6b;
+  font-weight: 600;
+  font-size: 15px;
+  pointer-events: none;
+}

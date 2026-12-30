@@ -40,6 +40,8 @@ export interface PageModel {
   scaleBar: Pt;
   /** Legend entries drawn in the footer. */
   legend: boolean;
+  /** Warning printed on the page, such as "measurement not confirmed". */
+  warning?: string;
 }
 
 export interface JobInput {
@@ -52,6 +54,8 @@ export interface JobInput {
   dims: Piece[];
   byCode: Map<string, Piece>;
   shapesOf: (p: Piece) => Shape[];
+  /** Printed on every page when set (plan section 5.5: "measurement not confirmed"). */
+  warning?: string;
 }
 
 const t = tx;
@@ -161,6 +165,7 @@ export function buildPages(job: JobInput): PageModel[] {
             } as Shape,
           ]
         : pg.decor,
+    warning: job.warning,
     header: [
       t("print.headerTitle", { title: job.title, size: job.size }),
       t("print.headerPage", { page: i + 1, total, name }),

@@ -20,6 +20,8 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install numpy shapely
+      - name: Poppler, to render the PDF and measure the test square
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm ci
       - name: Engine data is up to date
         run: python3 tools/export_engine_extras.py --check

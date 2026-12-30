@@ -11,6 +11,7 @@ import { MIME, SECTIONS } from "../model/brief";
 import { ProjectBar } from "./ProjectBar";
 import { MarkerView } from "./MarkerView";
 import { useBlobImage } from "./useBlobImage";
+import { useHydrated } from "../app/hydrated";
 
 const ACCEPT = Object.values(MIME);
 const HEIGHT = 640;
@@ -181,6 +182,7 @@ export default function BoardView() {
   const [dropKind, setDropKind] = useState<ItemKind>("photo");
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const selected = p?.items.find((it) => it.id === sel) ?? null;
+  const hydrated = useHydrated(useProjects);
 
   useEffect(() => {
     const n = sel ? nodes.current.get(sel) : undefined;
@@ -188,6 +190,7 @@ export default function BoardView() {
     tr.current?.getLayer()?.batchDraw();
   }, [sel, p?.items]);
 
+  if (!hydrated) return <p className="status">{t("board.loading")}</p>;
   if (!p)
     return (
       <div className="board">

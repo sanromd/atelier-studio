@@ -24,6 +24,7 @@ import {
   type Vision,
 } from "./colour";
 import { PRESETS } from "./presets";
+import { useHydrated } from "../app/hydrated";
 
 function Chip({ hex, vision, size = 28 }: { hex: string; vision: Vision; size?: number }) {
   return <span className="chip" style={{ background: simulate(hex, vision), width: size, height: size }} title={hex} />;
@@ -83,7 +84,9 @@ export default function PaletteView() {
   const [from, setFrom] = useState("");
   const [k, setK] = useState(5);
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated(useProjects);
 
+  if (!hydrated) return <p className="status">{t("board.loading")}</p>;
   if (!p)
     return (
       <div className="palette">

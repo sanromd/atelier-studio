@@ -9,6 +9,7 @@ import { MeasurementForm } from "./MeasurementForm";
 import { PrintView } from "../output/print/PrintView";
 import { ProjectorView } from "../output/projector/ProjectorView";
 import { StatusFlags } from "./StatusFlags";
+import { useHydrated } from "./hydrated";
 
 const VIEWS: View[] = ["board", "palette", "pattern", "measure", "print", "project"];
 // The board (Konva) and the palette tool load on first use, outside the first-load budget.
@@ -25,9 +26,10 @@ export function App() {
     loadMeta().then(setMeta, (e: Error) => setError(e.message));
   }, []);
   const ds = useDraft(meta, design, size, wearers);
+  const hydrated = useHydrated(useStudio);
 
   if (error) return <p className="err">{t("app.loadError", { message: error })}</p>;
-  if (!meta) return <p className="status">{t("app.loading")}</p>;
+  if (!meta || !hydrated) return <p className="status">{t("app.loading")}</p>;
 
   const sizeValue = size.kind === "chart" ? `chart:${size.size}` : `wearer:${size.wearerId}`;
   return (

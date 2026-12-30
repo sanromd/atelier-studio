@@ -1,0 +1,9 @@
+engine/
+dist/
+public/data/
+public/engine/
+public/pyodide/
+package-lock.json
+src/data/engine-extras.json
+*.md
+LICENSE-CC-BY-4.0.txt

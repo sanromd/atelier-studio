@@ -358,6 +358,7 @@ Decision (owner, 29 December 2026): MIT for code and CC BY 4.0 for patterns, cha
 
 1. **Equipment and output devices:** does the pilot user have an overlocker (serger)? What roll width does your plotter or print shop use? This sets the default seam types and the plotter nesting width.
 2. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
+
 Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5).
 
 Deferred until after the pilot (from revision 1): extra components for the first set, detector training on your laptop GPU, Claude in the app, syncing projects to the NAS, and Fashionpedia image rights.

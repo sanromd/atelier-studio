@@ -1,6 +1,8 @@
 // Cloudflare Workers Builds settings. The site is static: Cloudflare serves dist/ and its _headers file.
-// With this file, `wrangler deploy` (main) and `wrangler versions upload` (other branches, pull request previews)
+// With this file, `wrangler deploy` (main) and `wrangler versions upload` or `wrangler preview` (other branches)
 // use the same settings, and wrangler does not try to configure the project by itself.
+// `wrangler preview` (the pull request command set in the dashboard) needs a `previews` block; an empty one
+// gives previews the same assets, compatibility, and observability settings as the live site.
 // Observability matches the settings in the Cloudflare dashboard, so a deploy does not turn them off.
 {
   "name": "atelier-studio",
@@ -9,6 +11,7 @@
     "directory": "./dist",
     "not_found_handling": "single-page-application",
   },
+  "previews": {},
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

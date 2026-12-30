@@ -2,7 +2,7 @@
 
 A design app that turns inspiration (descriptions, sketches, photos, fabric swatches, and colour palettes) into practical sewing patterns. It uses the [folk-dress-atelier](https://github.com/sanromd/folk-dress-atelier) pattern engine.
 
-Status: milestone 1a (studio core) is built: the D1 to D4 example dresses at three chart sizes, drafting for a child's own measurements in the browser, wearer profiles, printing at 1:1 on any page size, and a multi-piece projector. Read [docs/plan.md](docs/plan.md) for the architecture and the phases. Built with React, TypeScript, and Vite.
+Status: milestones 1a and 1b are built: the D1 to D4 example dresses at the chart sizes, drafting for a child's own measurements in the browser, wearer profiles, printing at 1:1 on any page size, and a multi-piece projector; saved projects with an inspiration board (photos, sketches, swatches, notes), a marker that outlines parts of an image and names them (neckline, sleeve, motif, colour, and others), a palette tool (presets, OKLCH harmonies, swatch sampling, contrast, nearest DMC threads, colour-vision simulation), and export and import as a `.zip` that is also an atelier design folder with its `brief.md`. Read [docs/plan.md](docs/plan.md) for the architecture and the phases. Built with React, TypeScript, and Vite.
 
 ## Scope
 
@@ -14,7 +14,7 @@ Status: milestone 1a (studio core) is built: the D1 to D4 example dresses at thr
 
 ## Run it
 
-Needs Node.js 22 or later, git, and Python 3 with numpy and shapely (Python is only for the tests and `tools/export_engine_extras.py`, which exports the measurement ranges and check cases).
+Needs Node.js 22 or later, git, and Python 3 with numpy, shapely, and Pillow (Python is only for the tests and `tools/export_engine_extras.py`, which exports the measurement ranges, check cases, thread table, and palettes; a unit test runs the exported brief.md through the engine's brief check).
 
 ```
 git clone --recurse-submodules https://github.com/sanromd/atelier-studio.git

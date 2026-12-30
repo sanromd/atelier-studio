@@ -6,7 +6,7 @@ import type { ApiDraft, ApiMeta, Draft, EngineMeta } from "../../src/engine/type
 
 export const ROOT = path.resolve(__dirname, "../..");
 /** The engine's precomputed answers (dressgen.api format). */
-export const DATA = path.join(ROOT, "engine", "webapp", "data", "api");
+export const DATA = path.join(ROOT, "engine", "data", "api");
 
 export function apiMeta(): ApiMeta {
   return JSON.parse(fs.readFileSync(path.join(DATA, "meta.json"), "utf8")) as ApiMeta;

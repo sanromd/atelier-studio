@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Pt } from "../../src/engine/types";
 import { apply, homography, invert, localScale } from "../../src/output/projector/homography";
-import { area, bounds, clipToBox, placeMap, type Box } from "../../src/pattern/geometry";
+import { area, bounds, clipToBox, invPlaceMap, placeMap, type Box } from "../../src/pattern/geometry";
 import {
   fitsArea,
   openFold,
@@ -122,5 +122,16 @@ describe("grid test", () => {
     expect(s.centre).toEqual([45, 25]);
     expect(s.bottomRight).toEqual([80, 45]);
     expect(clampUsable({ x: 90, y: 0, w: 50, h: 50 }, 100, 60)).toEqual({ x: 50, y: 0, w: 50, h: 50 });
+  });
+});
+
+describe("piece placement (rotate, mirror, move) inverts exactly, as in the atelier's geometry test", () => {
+  it("maps a point back for every rotation, with and without mirroring", () => {
+    for (const rot of [0, 90, 180, 270])
+      for (const mirror of [false, true]) {
+        const v = { tx: 5, ty: -7, rot, mirror };
+        const [x, y] = invPlaceMap(v)(placeMap(v)([3, 4]));
+        expect(Math.hypot(x - 3, y - 4)).toBeLessThan(1e-9);
+      }
   });
 });

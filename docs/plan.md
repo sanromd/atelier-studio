@@ -18,7 +18,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 
 - **Engine:** `folk-dress-atelier/dressgen`, Python, about 7900 lines, with the JSON entry point `dressgen.api` (folk-dress-atelier docs/api.md). Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. The engine tests pass, including the golden-file regression (section 8.3).
 - **Main limitation:** the four designs D1 to D4 are hard-coded in `designs.pieces()` as Python branches. There is no data format that says "this bodice with this neckline and this skirt". The component library (section 8) fixes this.
-- **Web app:** atelier-studio (this repository) is the web app. `folk-dress-atelier/webapp` stays as a plain-JavaScript viewer for the four example designs.
+- **Web app:** atelier-studio (this repository) is the web app. folk-dress-atelier has no web app of its own: it provides the engine and the precomputed chart drafts in `data/api/`.
 - **Skills and agents:** seven skills and five agents. They stay in the atelier and keep working without the app.
 
 ## 3. What the engine emits for sewing (verified, read in the code and the JSON)
@@ -32,7 +32,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 | Fold lines | Per edge (`fold`), plus internal lines of style `fold`. | None. |
 | Other lines and marks | Internal lines `place` (placement), `gather`, `adjust` (lengthen or shorten); marks such as `button`. | No dart lines yet (no darts in D1 to D4). |
 | Cut counts | Structured cut record: count, mirror, on fold, bias, lining, and interfacing layers, plus the English text as a code. | None. |
-| Piece labels and messages | Codes with parameters; the English table is `webapp/data/api/strings_en.json`. | None. |
+| Piece labels and messages | Codes with parameters; the English table is `data/api/strings_en.json`. | None. |
 | Ease | Ease table per draft (body and finished values); the defaults are `EASE` in `dressgen/garments.py`. | None. |
 | Fabric requirement | `layout.yardage()`: width and shrinkage from the user's fabric (width guessed from the fabric name when not given, and flagged), shelf packing with 1 cm gaps, a 5 cm frame around embroidered pieces, plus 10 %, rounded up to 0.1 m. | None. |
 | Seam finishes | One text per garment (`seam_finishes` in the API meta). | Not per seam. |
@@ -126,13 +126,14 @@ The Python side gets one entry point, `dressgen.api`, that takes and returns JSO
 - **wearer:** label (no child's name in shared files), age group, and a saved measurement profile: every measurement in cm with its source (tape, scan, size-table suggestion, or estimate), its status (confirmed or suggested), and the date. Scan values never overwrite tape values. A project can hold several wearers; a wearer profile can be reused across projects (section 5.5).
 - **equipment:** sewing machine (straight and zigzag), overlocker (3 or 4 thread), coverstitch, hand only. It sets which seam types the app offers (section 5.3).
 - **fabrics:** per role (main, contrast, lining, interfacing): fibre, weight, width in cm, nap or one-way print, pre-wash shrinkage in % (measured or default).
-- **inspiration[]:** id, kind (photo, sketch, swatch, text), image blob reference, the user's note, and regions[].
-- **region:** id, polygon or mask, element type (neckline, collar, sleeve, bodice, waist, skirt, hem, trim, motif, colour), note, source (user, segmenter, labeller, Claude), confidence, status (proposed or confirmed).
-- **palette:** swatches[] (name, sRGB hex and OKLCH, role, source), harmony rule, contrast results, nearest thread and fabric colours.
+- **inspiration[]:** id, kind (photo, sketch, swatch, text), source tag (client or proposal), position and size on the board, image reference (blob id in the image store, type, pixel size, file name) or text, the user's note, and regions[].
+- **region:** id, number within the image, polygon or freehand outline (points as fractions of the image size; the freehand input stroke is kept), element type (neckline, collar, sleeve, bodice, waist, skirt, hem, trim, motif, colour), note, source (user, segmenter, labeller, Claude), confidence, status (proposed or confirmed), mean colour (colour regions), and width in mm at size 110 (motif regions).
+- **palette:** swatches[] (name, sRGB hex, role, source, status proposed or confirmed). OKLCH values, harmonies, contrast, and the nearest thread are computed from the hex code, not stored.
 - **spec:** garment type, components[] (slot, type, parameters with units, `fromRegion` link), seam choices per joint, allowance overrides, tolerance settings, closures.
 - **checks:** the flags from the last draft, each with status open, fixed, or accepted. The app never hides a safety flag.
 - **output settings:** print: page size (preset or custom width and length), orientation, printer margin, tile overlap, sheet layout, and the test-square result per printer and page size; projector: area width and length in cm, usable area, four-corner calibration, grid-test result, and selected pieces.
-- **brief export:** every region note and confirmed component becomes a `[client]` line in `brief.md`; every estimate the user has not confirmed becomes a `[proposal]` line.
+- **brief lines:** other brief items (occasion, traditions, must keep, must avoid, and so on), kept as written.
+- **brief export:** every board image, note, region, and confirmed swatch or measurement becomes a `[client]` line in `brief.md` (images in the Inspiration, Sketches, and Palette sections; regions in Garments, Motifs, or Palette by element type); every value the user has not confirmed becomes a `[proposal]` line. The `.zip` project file holds `brief.md`, the images in `brief/`, crops of motif regions, and `project.json` (the whole project and its wearer), so it is also a complete atelier design folder.
 
 ## 5. Sewing outputs on every pattern
 
@@ -383,4 +384,4 @@ These wait for evidence from the pilot (phase 3): more components for the first 
 - Roboflow, commercially usable detection models: https://roboflow.com/blog/best-commercially-usable-object-detection-models
 - WebGPU in major browsers: https://web.dev/blog/webgpu-supported-major-browsers
 - Notch by Good Morning Pins (projector cutting workflow, inspiration only): https://notch.goodmorningpins.com
-- Engine code read: folk-dress-atelier main (`geom.py`, `layout.py`, `sewing.py`, `api.py`, `sizes.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`, `webapp/`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.
+- Engine code read: folk-dress-atelier main (`geom.py`, `layout.py`, `sewing.py`, `api.py`, `sizes.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.

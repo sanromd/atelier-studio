@@ -10,7 +10,7 @@ import { DEFAULT_PRINT } from "../output/print/settings";
 import type { ProjectorSettings } from "../output/projector/settings";
 import { DEFAULT_PROJECTOR } from "../output/projector/settings";
 
-export type View = "pattern" | "measure" | "print" | "project";
+export type View = "board" | "palette" | "pattern" | "measure" | "print" | "project";
 export type SizeChoice = { kind: "chart"; size: ChartSize } | { kind: "wearer"; wearerId: string };
 
 interface StudioState {
@@ -24,6 +24,8 @@ interface StudioState {
   setDesign(d: DesignId): void;
   setSize(s: SizeChoice): void;
   addWearer(label: string): string;
+  /** Add a wearer read from a project file; returns the id it is stored under (a new one if the id is taken). */
+  importWearer(w: Wearer): string;
   renameWearer(id: string, label: string): void;
   removeWearer(id: string): void;
   setValues(id: string, values: Record<string, MeasureValue>): void;
@@ -49,6 +51,13 @@ export const useStudio = create<StudioState>()(
       addWearer: (label) => {
         const id = newId();
         setState({ wearers: [...get().wearers, { id, label, values: {}, history: [] }] });
+        return id;
+      },
+      importWearer: (w) => {
+        const same = get().wearers.find((x) => x.id === w.id);
+        if (same && JSON.stringify(same) === JSON.stringify(w)) return w.id;
+        const id = same ? newId() : w.id;
+        setState({ wearers: [...get().wearers, { ...w, id }] });
         return id;
       },
       renameWearer: (id, label) => setState({ wearers: get().wearers.map((w) => (w.id === id ? { ...w, label } : w)) }),

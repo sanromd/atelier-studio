@@ -9,7 +9,7 @@ Status: planning. Read [docs/plan.md](docs/plan.md) for the architecture, phases
 - Children's dresses first, then children's separates, then adult garments.
 - Desktop browsers on Windows and Linux first (Chrome, Edge, and Firefox); the same code later runs on Mac and on phones as an installed web app.
 - English first; Polish and Spanish can follow.
-- Patterns reach the fabric three ways: A4 tiled print, a plotter at 1:1, or a projector over the cutting table.
+- Patterns reach the fabric three ways: A4 tiled print, large sheets at 1:1 from a plotter or print house (you choose the pieces on each sheet), or a projector over the cutting table.
 - Photos and projects stay on your device unless you export them.
 
 ## Licences

@@ -10,7 +10,7 @@ Labels: **verified** means read in a source or computed here; **recalled** means
 - **Interface language:** English only for the first part, with every string behind an i18next key from the first commit, so Polish and Spanish can follow (owner).
 - **Hosting:** Cloudflare Pages in place of GitHub Pages, because it can send the cross-origin isolation headers (section 4.5). The owner created a Cloudflare account on 30 December 2026.
 - **Platforms:** Windows and Linux desktops first, in Chrome, Edge, and Firefox (owner). Mac and phones later.
-- **Outputs:** three ways to get a pattern onto fabric: A4 tiled print (optional), plotter at 1:1 on a roll, and projector with one or several selected pieces at once (owner; section 7). The projector gets a cutting workflow inspired by Notch (owner's suggestion; section 7.3).
+- **Outputs:** three ways to get a pattern onto fabric: A4 tiled print (optional), large-format print at 1:1 where the user chooses the pieces on each sheet and the sheet size (A0 at a print house by default), and projector with one or several selected pieces at once (owner; section 7). The projector gets a cutting workflow inspired by Notch (owner's suggestion; section 7.3).
 - **Sewing outputs:** every pattern carries seam allowance, seam and finish type, notches, grainline, fold lines, cut counts, piece labels, ease, fabric requirement, cutting allowances and margins, and tolerances (owner and review; section 5).
 - **Assembly instructions:** every pattern has itemized assembly steps with a figure for each step where possible (owner; section 6).
 - **Phase order:** the pilot dress now comes before the vision stages; milestone 1 is split into 1a and 1b; the engine refactor runs beside 1a (review; section 10).
@@ -19,7 +19,7 @@ Labels: **verified** means read in a source or computed here; **recalled** means
 
 ### Independent review and how it was used
 
-An independent review of revision 1 (30 December 2026) found the plan sound with changes. I adopted all of its points. I changed two details: the hosting choice is Cloudflare Pages for every phase, not only for the vision phases, so the headers are in place before they are needed; and the plotter output gets a roll-width setting, because I found that the engine's current plotter sheets are wider than common rolls (section 3).
+An independent review of revision 1 (30 December 2026) found the plan sound with changes. I adopted all of its points. I changed two details: the hosting choice is Cloudflare Pages for every phase, not only for the vision phases, so the headers are in place before they are needed; and large-format output gets sheets laid out by the user, because the engine's current plotter sheets are larger than A0 (section 3).
 
 ## 1. Goal and users
 
@@ -55,7 +55,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 | Assembly steps | `seamstress.SEWING`: steps in Simplified Technical English per garment type, listed per design in `GARMENT_STEPS` (D1 to D4 only). | No figures; not generated from components; English text only. |
 | Checks | Head through the huipil neck (head + 5 cm), hem clearance 15 cm, ribbon ends 35 cm, gorset straps inside the blouse shoulder. | Messages are English strings; no tolerance budget. |
 | A4 tiles | `tile_pdf()`: A4 portrait, 1 cm printer margin, 1 cm overlap with dashed guides, tile names A1, A2, and so on, a 10 cm test square on tile A1. | Meets the owner's needs; port to the app (section 7.1). |
-| Plotter | `a0_pdf()` writes the whole packed sheet at 1:1. The sheets are 132 to 197 cm wide and 134 to 277 cm long (computed from the SVG headers of D1 to D4). | Wider than A0 (84.1 cm) and a 91.4 cm (36 inch) roll (recalled, high). Needs a roll-width setting (section 7.2). |
+| Plotter | `a0_pdf()` writes the whole packed sheet at 1:1. The sheets are 132 to 197 cm wide and 134 to 277 cm long (computed from the SVG headers of D1 to D4). | Larger than A0 (84.1 × 118.9 cm, ISO 216; recalled, high), the size the owner's print houses use. Needs sheets chosen by the user (section 7.2). |
 | Projector | One piece at a time; a large piece is split into sections that share 3 cm. | The owner wants one or several selected pieces at once (section 7.3). |
 
 ## 4. Architecture
@@ -92,7 +92,7 @@ atelier-studio/
     model/                project data model, schema, migrations
     engine/               Engine interface, PyodideEngine (worker), HttpEngine (later)
     pattern/              piece views (SVG), labels, legend, downloads
-    output/               A4 tiles, plotter roll, projector (calibration, multi-piece view)
+    output/               A4 tiles, large-format sheets, projector (calibration, multi-piece view)
     assembly/             assembly steps and figures
     board/                inspiration board, marker tool (Konva)
     palette/              colour maths (OKLCH), harmonies, contrast, thread matching
@@ -150,7 +150,7 @@ The Python side gets one entry point, `dressgen.api`, that takes and returns JSO
 - **palette:** swatches[] (name, sRGB hex and OKLCH, role, source), harmony rule, contrast results, nearest thread and fabric colours.
 - **spec:** garment type, components[] (slot, type, parameters with units, `fromRegion` link), seam choices per joint, allowance overrides, tolerance settings, closures.
 - **checks:** the flags from the last draft, each with status open, fixed, or accepted. The app never hides a safety flag.
-- **output settings:** printer test-square result, plotter roll width, projector calibration and selected pieces.
+- **output settings:** printer test-square result, large-format sheet size and sheet layout, projector calibration and selected pieces.
 - **brief export:** every region note and confirmed component becomes a `[client]` line in `brief.md`; every estimate the user has not confirmed becomes a `[proposal]` line.
 
 ## 5. Sewing outputs on every pattern
@@ -160,7 +160,7 @@ The Python side gets one entry point, `dressgen.api`, that takes and returns JSO
 - **Sewing line:** the line the needle follows. The engine drafts pieces as sewing lines.
 - **Seam allowance:** the distance from the sewing line to the cutting line, per edge. It depends on the seam type.
 - **Cutting allowance:** extra fabric outside the cutting line for pieces that are rough-cut first: a 5 cm frame margin around a piece that is embroidered before cutting (engine today), and a shrinkage allowance when the fabric is not pre-washed.
-- **Layout margin:** the gap between pieces in a cutting layout or on a plotter sheet (1 cm in the engine's yardage layout, 2 cm on the pattern sheet; verified), and the contingency added to the fabric length (10 % today; verified).
+- **Layout margin:** the gap between pieces in a cutting layout or on a large-format sheet (1 cm in the engine's yardage layout, 2 cm on the pattern sheet; verified), and the contingency added to the fabric length (10 % today; verified).
 - **Tolerance (error margin):** how far a real result may differ from the drafted value and still fit, per process step (section 5.4).
 
 ### 5.2 Per piece and per edge
@@ -177,7 +177,7 @@ Each piece in a `Draft` carries:
 
 ### 5.3 Seam and finish types
 
-The user's equipment decides which seam types the app offers; each type sets a default seam allowance and a finish. The defaults below are the engine's current values or common home-sewing practice (recalled, medium); the pilot user confirms them before the pilot toile.
+The user's equipment decides which seam types the app offers; each type sets a default seam allowance and a finish. The pilot user has an overlocker (owner, 30 December 2026), so overlocked finishes are available in the pilot. The defaults below are the engine's current values or common home-sewing practice (recalled, medium); the pilot user confirms them before the pilot toile.
 
 | Seam type | Equipment | Default allowance | Use |
 |---|---|---|---|
@@ -202,7 +202,7 @@ When a seam type changes, the engine recomputes the cutting outline, the seam le
 |---|---|---|
 | Drafting (engine numerics) | 0.1 mm | inferred |
 | A4 print scale | 100 mm test square within 0.5 mm | inferred |
-| Plotter print scale | 100 mm test squares at both ends of each sheet within 0.5 mm | inferred |
+| Large-format print scale | 100 mm test square on each sheet within 0.5 mm | inferred |
 | Projector | 100 mm grid within 1 mm at the centre and at the four corners | review |
 | Cutting | 2 mm off the cutting line | inferred |
 | Stitching | 3 mm off the sewing line | inferred |
@@ -226,12 +226,16 @@ Example (computed from the proposed values): two side seams cross the chest; eac
 - A 10 cm test square on tile A1, measured before the rest is used; the app records the measured value and warns at more than 0.5 mm error.
 - The user chooses the pieces to tile, so a single piece can be printed alone.
 
-### 7.2 Plotter at 1:1
+### 7.2 Large-format print at 1:1 (plotter or print house)
 
-- The full pattern, every piece at true size, for cutting on the table. No tiling.
-- The user sets the roll width (for example 61, 91.4, 106.7, or 152.4 cm; recalled, medium). The engine nests the pieces to that width with the layout margin; a piece wider than the roll is split along a marked line with a 3 cm overlap and match marks (the same rule as projector sections).
-- A 10 cm test square and a 10 cm ruler at both ends of each sheet; output as PDF and SVG.
-- Today's sheets (132 to 197 cm wide) need this setting before they print on a common roll (section 3).
+The owner prints large patterns at commercial print houses, at about A0 width (owner, 30 December 2026). Each pattern piece is separate, so the user lays out the sheets the same way as the projector selection.
+
+- **Sheet size:** presets A4, A3, A2, A1, and A0 (A0 = 84.1 × 118.9 cm; recalled, high), plus a custom width and length for roll printers (for example 91.4 cm wide). A0 is the default.
+- **Layout:** the app proposes a nesting of the selected pieces on as few sheets as it can, with the layout margin and a margin for the printer's unprinted edge; the user moves pieces between sheets, moves and turns them on a sheet (grainline kept visible), and adds or removes sheets. Pieces are never scaled.
+- **On every sheet:** a 10 cm test square, a 10 cm ruler, the sheet number (for example 2 of 3), the design title and size, the legend, and each piece's label.
+- **A piece larger than the sheet:** the app warns and offers two ways: split that piece along a marked line with a 3 cm overlap and match marks (the same rule as projector sections), or tile it on A4. A long rectangle (for example a sash or a ruffle strip) can instead be given as cutting dimensions only, with no paper piece.
+- **Output:** one PDF per sheet size (one page per sheet, at true size) and SVG; the app tells the user to print at 100 % (actual size) and to measure the test square.
+- **Today's D1 to D4:** at size 152, every piece fits A0 except two long rectangles: the D1 sash (193.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the chart JSON, cutting outlines with a 1 cm margin per side). Both suit cutting dimensions.
 
 ### 7.3 Projector
 
@@ -295,7 +299,7 @@ Each phase ends with a PR, tests, and a short demo note. Engine changes are made
 | Phase | Delivers | Tested by |
 |---|---|---|
 | 0. Plan | Revision 1 (merged) and this revision 2 | review |
-| 1a. Studio core | React scaffold, engine submodule, D1 to D4 patterns migrated, `PyodideEngine`, measurement form, A4 tiles, plotter roll output, projector with several pieces, display of the sewing outputs the engine already has | section 10.1 |
+| 1a. Studio core | React scaffold, engine submodule, D1 to D4 patterns migrated, `PyodideEngine`, measurement form, A4 tiles, large-format sheets laid out by the user, projector with several pieces, display of the sewing outputs the engine already has | section 10.1 |
 | E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
 | 1b. Studio inspiration | Inspiration board, manual marker, palettes, `brief.md` export and import, project file export and import | section 10.2 |
 | 2. Component library: children's dresses | Spec format, components, seam checks, assembly steps with figures, tolerance stack-up, equipment-based seam types; component picker and live flat in the app; D1 to D4 as specs | regression rule (section 8.3); assembly checks (section 6) |
@@ -318,14 +322,14 @@ Tasks:
 4. Write `PyodideEngine` as a Comlink worker singleton; self-host Pyodide, numpy, and shapely; chart sizes stay precomputed JSON.
 5. Build the measurement form from the atelier's measurement list, with how-to-measure text, range checks, and the source of each value.
 6. Show the sewing outputs that exist: seam allowances, notches, grainline, fold lines, cut text, ease values, and fabric requirement; show the engine's construction text for D1 to D4.
-7. Build A4 tiled output (pieces chosen by the user) and plotter output (roll width, nesting, split of wide pieces), both with test squares.
+7. Build A4 tiled output (pieces chosen by the user) and large-format output (sheet size, proposed nesting that the user can rearrange, split or tiling for oversize pieces, cutting dimensions for long rectangles), both with test squares.
 8. Extend the projector to show several selected pieces at once, with the cutting workflow of section 7.3 (tick off, single-piece mode, opened fold pieces, fade, resume), and add the guided 100 mm grid test.
 
 Acceptance criteria:
 
 - D1 to D4 at 110, 122, and 152 match the atelier's JSON exactly; custom measurements draft in the worker and match the Python output within 0.1 mm.
 - The A4 PDF prints a test square of 100 mm within 0.5 mm on the owner's printer.
-- The plotter PDF for D1 at size 152 fits a 91.4 cm roll, with no piece cut except along a marked split line.
+- D1 at size 152 lays out on A0 sheets with every piece at true size; the sash is offered as cutting dimensions or a marked split; a 100 mm test square on each sheet measures within 0.5 mm on a print-house print.
 - The projector shows three selected pieces at once; the 100 mm grid test passes within 1 mm at the centre and the corners on the owner's projector.
 - First load is at most 1 MB of JavaScript, gzipped, before Pyodide is loaded.
 - End-to-end tests pass in Chromium and Firefox on Linux and Windows.
@@ -356,10 +360,9 @@ Decision (owner, 29 December 2026): MIT for code and CC BY 4.0 for patterns, cha
 
 ## 13. Open questions
 
-1. **Equipment and output devices:** does the pilot user have an overlocker (serger)? What roll width does your plotter or print shop use? This sets the default seam types and the plotter nesting width.
-2. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
+1. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
 
-Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5).
+Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5). The pilot user has an overlocker (section 5.3). Large prints go to print houses at about A0, with sheets laid out by the user (section 7.2).
 
 Deferred until after the pilot (from revision 1): extra components for the first set, detector training on your laptop GPU, Claude in the app, syncing projects to the NAS, and Fashionpedia image rights.
 
@@ -370,9 +373,9 @@ Deferred until after the pilot (from revision 1): extra components for the first
 - **Recognition quality (high impact, high likelihood, inferred):** small models trained on adult fashion photos will miss children's folk dress, sketches, and illustrations. Mitigation: pilot first, manual marker, confirm every estimate.
 - **Pyodide size and speed (medium, inferred):** 13.9 MB for the Pyodide package (verified, npm), plus numpy and shapely wheels (not measured). Mitigation: load on demand, cache offline.
 - **Projector lens distortion (medium, recalled):** keystone calibration does not fix it; the grid test shows it. If corners fail the 1 mm test, use the centre area or sections.
-- **Plotter scale (low, inferred):** paper can stretch with humidity; the test squares at both ends catch it.
+- **Large-format scale (low, inferred):** a print house can scale to fit by mistake, and paper can stretch with humidity; the test square on each sheet catches both.
 - **Colour (certain):** screen colour does not equal dyed fabric or thread.
-- **Not checked:** numpy and shapely wheel sizes for Pyodide; WebGPU support in Chrome on Linux and in Firefox; Hugging Face CORS headers under cross-origin isolation; plotter roll widths available to the owner; EfficientSAM licence and size; current Claude API prices.
+- **Not checked:** numpy and shapely wheel sizes for Pyodide; WebGPU support in Chrome on Linux and in Firefox; Hugging Face CORS headers under cross-origin isolation; EfficientSAM licence and size; current Claude API prices.
 
 ## Sources
 

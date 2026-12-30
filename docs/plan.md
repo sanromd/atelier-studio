@@ -1,89 +1,262 @@
-# atelier-studio: plan for review
+# atelier-studio: plan
 
-Status: draft for review, 29 December 2026. Nothing is built yet. Building starts only after the plan is approved.
+Status: for the owner's review, 30 December 2026. Nothing is built yet. Building starts only after the plan is approved.
 
-Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Sources are listed at the end.
+Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
 ## 1. Goal and users
 
-atelier-studio is a design app that turns inspiration into practical sewing patterns. A user collects written descriptions, sketches, photos, fabric swatches, and colour palettes, marks the elements they like ("the neckline from this photo, the skirt shape from that one"), and gets a garment made of parametric components, graded to real measurements, with seam checks, printable patterns, and the projector mode of the atelier.
+atelier-studio is a design app that turns inspiration into practical sewing patterns. A user collects written descriptions, sketches, photos, fabric swatches, and colour palettes, marks the elements they like ("the neckline from this photo, the skirt shape from that one"), chooses parametric components, and gets a garment graded to real measurements, with seam checks, assembly instructions, and patterns ready for print, plotter, or projector.
 
 Users, in order: (1) the project owner and a pilot user who is a keen home dressmaker; (2) other home dressmakers and seamstresses; (3) later, people who only want to design and hand the files to a seamstress.
 
-Scope order, as decided: children's dresses first, then children's separates, then adult garments. Desktop first (PC and Mac browsers); the same code later runs on phones as an installed web app, and later still in a thin native iPhone wrapper for LiDAR body measurement.
+Scope order: children's dresses first, then children's separates, then adult garments. Windows and Linux desktop browsers first (Chrome, Edge, and Firefox), because those are the computers the first users have; the same code later runs on phones as an installed web app, and later still in a thin native iPhone wrapper for LiDAR body measurement.
 
-What the app is not: a tracer. Tracing a photo never gives a pattern that sews. The app recognises an element, estimates its proportions, maps it to a component with parameters, and asks the user to confirm each estimate.
+What the app is not: a tracer. Tracing a photo never gives a pattern that sews. The user (and later a model) identifies an element, maps it to a component with parameters, and confirms each estimate.
 
 ## 2. What exists today (verified by reading the repositories)
 
-- **Engine:** `folk-dress-atelier/dressgen`, Python, about 6800 lines. Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks (ribbon length, hem clearance), the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. 33 tests pass (run on 29 December 2026).
-- **Limitation that matters for this app:** the four designs D1 to D4 are hard-coded in `designs.pieces()` as Python branches. There is no data format that says "this bodice with this neckline and this skirt". The component library (section 5) is mainly engine work to fix this.
-- **Web app:** `folk-dress-atelier/webapp`, plain JavaScript, about 44 kB. It shows the pieces of D1 to D4 for the chart sizes (precomputed JSON), drafts for custom measurements with Pyodide (Python in the browser), downloads true-size SVG, and has the projector mode with four-corner calibration. It moves to atelier-studio as the starting point.
-- **Skills and agents:** seven skills (design-brief, dress-rendering, folk-embroidery-charting, new-dress-design, pattern-drafting, seamstress-booklet, seamstress-consultant) and five agents. They stay in the atelier and keep working without the app.
+- **Engine:** `folk-dress-atelier/dressgen` at commit 937d298, Python, about 6800 lines. Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. 33 tests passed on 29 December 2026.
+- **Main limitation:** the four designs D1 to D4 are hard-coded in `designs.pieces()` as Python branches. There is no data format that says "this bodice with this neckline and this skirt". The component library (section 8) fixes this.
+- **Web app:** `folk-dress-atelier/webapp`, plain JavaScript, about 44 kB, plus 432 kB of precomputed JSON for D1 to D4 at three sizes. It drafts custom measurements with Pyodide, downloads true-size SVG, and has a projector mode with four-corner calibration. It moves to atelier-studio as the starting point.
+- **Skills and agents:** seven skills and five agents. They stay in the atelier and keep working without the app.
 
-## 3. Key decisions proposed
+## 3. What the engine already emits for sewing (verified, read in the code and the JSON)
 
-1. **Two repositories.** atelier-studio (the app, TypeScript) uses folk-dress-atelier (the engine, Python) as a git submodule at `engine/`, pinned to a tested commit. Engine changes are made in the atelier with their own PR; the app then moves the pointer. This is the same rule the dress repository follows.
-2. **Language and framework.** TypeScript, Svelte 5 with Vite, SVG for pattern pieces and flats, canvas for the marker tool and masks. Svelte gives a small bundle and simple state; React has a larger ecosystem. I recommend Svelte (inferred; open question 1).
-3. **Engine stays in Python.** The geometry (shapely, numpy) and the 33 tests would take weeks to port, with new bugs. The app calls the engine through one TypeScript interface, `Engine`, with two implementations: `PyodideEngine` (in a Web Worker, so the page does not freeze) now, and `HttpEngine` (a small Python service) later for phones.
-4. **Licence.** MIT for code, CC BY 4.0 for content, as decided by the owner; permissive models and data only; a later switch to AGPL-3.0 stays possible (section 9).
-5. **Hosting.** Static files on GitHub Pages. The repository is public (verified through the GitHub API), so the app is public; photos and projects stay in the browser (IndexedDB) unless the user exports them.
-6. **Design data.** One project file (JSON plus image blobs, exported as a `.zip`) holds the brief, the inspiration items with regions and notes, the palette, the component spec, the measurements, and the check results. The app writes and reads the atelier's `brief.md` format, so the skills and agents work on the same design.
-7. **Element recognition in stages.** Manual marker first; then click-to-segment on the device; then automatic garment-part labels on the device; Claude only as an optional, explicit step (section 6).
-8. **Children's dress components before anything else.** The pilot designs one child's dress end to end before separates or adults start.
+| Item | Engine today | Gap for the app |
+|---|---|---|
+| Seam allowance | Per edge (`Edge.sa`, cm); cutting outline offset with mitred corners. Values in the booklet: 1.0 cm general, 1.5 cm on side and centre-back seams (growth), 0.6 cm on necklines and armholes, hems 1 to 4 cm. | No seam type per edge; the allowance is a bare number, not derived from the seam type. |
+| Notches | Per edge as arc-length positions; the web JSON gives position and normal. The booklet convention is single notch = front, double = back. | The JSON does not say single or double, and does not pair a notch with its partner on the other piece. |
+| Grainline | Per piece, two points; the cutting layout turns pieces to the selvedge. | Bias and cross-grain are only in the cut text. |
+| Fold lines | Per edge (`fold`), plus internal lines of style `fold` (63 in the chart JSON). | None. |
+| Other lines and marks | Internal lines `place` (placement), `gather`, `adjust` (lengthen or shorten); marks such as `button`. | No dart lines yet (no darts in D1 to D4). |
+| Cut counts | Free text, for example "Cut 2 (mirror)", "Cut 1 on fold", "Cut 4 (one per quarter)", "+ 1 lining"; `layout.copies()` reads the number with a regular expression. | Needs a structured record: count, mirror, on fold, bias, layer (self, lining, interfacing). |
+| Piece labels | Code (for example D1-B1), name, size, and a seam-allowance summary, as English strings. | Strings must become codes plus parameters for i18n. |
+| Ease | Block parameters: chest ease 8 cm by default, 10 cm on the blouse, sleeve-cap ease 1.2 cm. | No ease table in the output. |
+| Fabric requirement | `layout.yardage()`: fabric width 140 or 150 cm guessed from the fabric name, shelf packing with 1 cm gaps, a 5 cm frame margin around embroidered pieces, plus 10 %, rounded up to 0.1 m. | Width should come from the user's fabric; no shrinkage allowance. |
+| Seam finishes | `seamstress.SEAM_FINISH`: one line of text per garment. | Not per seam; not structured. |
+| Assembly steps | `seamstress.SEWING`: steps in Simplified Technical English per garment type, listed per design in `GARMENT_STEPS` (D1 to D4 only). | No figures; not generated from components; English text only. |
+| Checks | Head through the huipil neck (head + 5 cm), hem clearance 15 cm, ribbon ends 35 cm, gorset straps inside the blouse shoulder. | Messages are English strings; no tolerance budget. |
+| A4 tiles | `tile_pdf()`: A4 portrait, 1 cm printer margin, 1 cm overlap with dashed guides, tile names A1, A2, and so on, a 10 cm test square on tile A1. | Port to the app (section 7.1). |
+| Plotter | `a0_pdf()` writes the whole packed sheet at 1:1. The sheets are 132 to 197 cm wide and 134 to 277 cm long (computed from the SVG headers of D1 to D4). | Larger than A0 (84.1 × 118.9 cm, ISO 216; recalled, high), the size print houses use. Needs sheets laid out by the user (section 7.2). |
+| Projector | One piece at a time; a large piece is split into sections that share 3 cm. | Needs one or several selected pieces at once (section 7.3). |
 
 ## 4. Architecture
 
-### 4.1 Repository layout (proposed)
+### 4.1 Key decisions
+
+1. **Two repositories.** atelier-studio (the app, TypeScript) uses folk-dress-atelier (the engine, Python) as a git submodule at `engine/`, pinned to a tested commit. Engine changes are made in the atelier with their own PR; the app then moves the pointer.
+2. **Engine stays in Python.** The geometry (shapely, numpy) and the tests would take weeks to port, with new bugs. The app calls the engine through one TypeScript interface, `Engine`, with `PyodideEngine` (in a Web Worker) now and `HttpEngine` (a small Python service) later for phones.
+3. **Engine returns codes, not prose.** Every flag, piece name, step, and label comes back as a code with parameters, for example `{code: "safety.hem_clearance", values: {cm: 15.2, min: 15}}`. The app turns codes into text through i18next. The atelier's booklets keep their own English text through the same code table.
+4. **Design data stays on the device.** Projects live in the browser (IndexedDB) and leave only by an explicit export or, later, an explicit "Ask Claude" action that names what is sent.
+
+### 4.2 Front end: React, TypeScript, Vite
+
+| Need | Choice | Licence | Note |
+|---|---|---|---|
+| Framework | React with TypeScript, built by Vite | MIT (recalled, high) | Large ecosystem and wide use. |
+| Pattern pieces, flats, assembly figures | Plain SVG in React components | n/a | Pieces are vector data in cm; SVG prints and exports at true size. |
+| Inspiration board and marker | Konva through react-konva; strokes from perfect-freehand | MIT (verified, npm) | Canvas only where it helps: many images, masks, freehand strokes. |
+| State | Zustand, persisted to IndexedDB | MIT (verified, npm) | Image blobs are stored in their own IndexedDB store, not in the state, so the state stays small. idb-keyval (Apache 2.0, verified, npm) for storage. |
+| Colour | culori for colour spaces and OKLCH; react-colorful for the picker | MIT (verified, npm) | |
+| Workers | Comlink | Apache 2.0 (verified, npm) | Each worker (engine, vision) is a module-level singleton, created once. React StrictMode mounts components twice in development; a worker made inside a component would load Pyodide twice (recalled, high). |
+| Installable app | vite-plugin-pwa | MIT (verified, npm) | Offline cache for the app shell, chart data, Pyodide, and models. |
+| Text | i18next and react-i18next | MIT (verified for i18next, npm) | English only now; all strings behind keys. |
+| Tests | Vitest for units; Playwright for end-to-end in Chromium and Firefox on Linux and Windows runners | MIT and Apache 2.0 (recalled, high) | |
+
+Budget: the first load, before Pyodide or any model, is at most 1 MB of JavaScript, measured gzipped. Pyodide and models load only when the user needs them.
+
+### 4.3 Repository layout
 
 ```
 atelier-studio/
   engine/                 git submodule: folk-dress-atelier (Python engine, skills, agents)
-  app/                    Svelte + TypeScript source
-    src/lib/model/        project data model, schema, migrations
-    src/lib/engine/       Engine interface, PyodideEngine (worker), HttpEngine (later)
-    src/lib/vision/       Segmenter and Labeller interfaces, ONNX Runtime Web adapters
-    src/lib/palette/      colour maths (OKLCH), harmonies, contrast, thread matching
-    src/lib/board/        inspiration board, marker tool
-    src/lib/pattern/      piece views, downloads, projector mode (moved from the atelier)
-    static/models/        ONNX weights, fetched on first use, cached by the service worker
-  tests/                  vitest unit tests, Playwright end-to-end tests
-  tools/                  scripts: build engine bundle, export ONNX models, check brief round trip
+  src/
+    model/                project data model, schema, migrations
+    engine/               Engine interface, PyodideEngine (worker), HttpEngine (later)
+    pattern/              piece views (SVG), labels, legend, downloads
+    output/               A4 tiles, large-format sheets, projector (calibration, multi-piece view)
+    assembly/             assembly steps and figures
+    board/                inspiration board, marker tool (Konva)
+    palette/              colour maths (OKLCH), harmonies, contrast, thread matching
+    vision/               Segmenter and Labeller interfaces (phase 4 and later)
+    i18n/                 en.json now; pl.json and es.json later
+    app/                  routes, layout, stores
+  public/data/            precomputed chart-size JSON from the engine
+  tests/                  Vitest unit tests, Playwright end-to-end tests, golden files
+  tools/                  scripts: build engine bundle, refresh golden JSON, check brief round trip
   docs/                   plan, decisions, references
 ```
 
-### 4.2 Engine interface
+### 4.4 Engine interface
 
 ```ts
 interface Engine {
-  ready(): Promise<void>;                                   // loads Pyodide and the engine once
-  draft(spec: GarmentSpec, m: Measurements): Promise<Draft>; // pieces as polylines in cm, seam table, flags
+  ready(): Promise<void>;                                     // loads Pyodide and the engine once
+  draft(spec: GarmentSpec, m: Measurements, e: Equipment): Promise<Draft>;
   check(spec: GarmentSpec, m: Measurements): Promise<Flag[]>;
-  components(): Promise<ComponentCatalogue>;                // types, parameters, ranges, defaults, seams
-  transfer(motif: string, m: Measurements): Promise<Svg>;   // embroidery transfer at 1:1
+  components(): Promise<ComponentCatalogue>;                  // types, parameters, ranges, defaults, seams
+  transfer(motif: string, m: Measurements): Promise<Svg>;     // embroidery transfer at 1:1
+}
+
+interface Draft {
+  engineVersion: string;            // submodule commit
+  pieces: Piece[];                  // section 5.2
+  seams: Seam[];                    // joined edge pairs, lengths, difference, seam type
+  ease: EaseRow[];                  // body measure, ease added, finished measure, per location
+  fabric: FabricNeed[];             // per fabric: width, length, buy length, layout
+  assembly: Step[];                 // section 6
+  tolerances: ToleranceRow[];       // section 5.4
+  flags: Flag[];                    // safety, fit, seams, sewing; codes with parameters
 }
 ```
 
-The Python side gets one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line all call the same function. Chart sizes stay precomputed JSON, so the app shows them without loading Pyodide.
+The Python side gets one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line call the same function. Chart sizes stay precomputed JSON, so the app shows them without loading Pyodide.
 
-### 4.3 Data model of a design project
+### 4.5 Hosting: Cloudflare Pages
+
+- **Reason:** the vision stages need cross-origin isolation, and GitHub Pages cannot set custom response headers (recalled, high). Multi-threaded ONNX Runtime Web needs the page to be cross-origin isolated, which needs the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers; without them ONNX Runtime Web runs single-threaded (verified for the condition, ONNX Runtime docs; the headers are recalled, high). Pyodide itself does not need cross-origin isolation (recalled, high).
+- **Cloudflare Pages, free plan:** a `_headers` file sets any header for any path, up to 100 rules (verified, Cloudflare docs); 25 MiB per file, 20,000 files per site, 500 builds per month (verified, Cloudflare docs); a preview address for each branch (recalled, high). Deploy with Cloudflare's Git integration: Cloudflare builds each push to `main` for the live site and each pull request for a preview address. No API token is needed and none passes through Claude sessions.
+- **Consequence of the 25 MiB limit:** the MobileSAM encoder is 28.0 MB (26.7 MiB, computed), over the limit. Quantised to 8 bits it is about a quarter of that (inferred). Plan: quantise models, and fetch any large file from Hugging Face with CORS, which cross-origin isolation allows (recalled, medium).
+- **Pyodide files:** self-host the Pyodide core and the numpy and shapely wheels with the app, so the engine does not depend on a CDN and the files fall under the same headers. The Pyodide npm package is 13.9 MB unpacked (verified, npm registry, version 314.0.8, MPL-2.0); the numpy and shapely wheels were not measured.
+- **Connection (owner):** the owner has a Cloudflare account. When milestone 1a has its first build, the owner connects the repository in the Cloudflare dashboard (Workers and Pages, create a Pages project, connect to Git, choose `sanromd/atelier-studio`) with build command `npm run build`, output folder `dist`, and production branch `main`. The menu names are recalled (medium) and are checked at that step. The `_headers` file in the repository sets the cross-origin isolation headers.
+
+### 4.6 Data model of a design project
 
 - **project:** id, title, schema version, created and modified times, freedom level (strict, guided, open, as in the atelier brief).
-- **wearer:** label (no child's name in shared files), age group (child or adult), measurements in cm, each with its source (chart, tape, scan, estimate) and date. Scan values never overwrite tape values.
-- **inspiration[]:** id, kind (photo, sketch, swatch, text), image blob reference, the user's note ("I like the neckline"), and regions[].
-- **region:** id, shape (polygon in image pixels, or mask as run-length encoding), element type (neckline, collar, sleeve, bodice, waist, skirt, hem, trim, motif, colour), the user's note, source (user, segmenter, labeller, Claude), confidence, and status (proposed or confirmed).
-- **palette:** swatches[] (name, colour in sRGB hex and OKLCH, role such as main, contrast, trim, embroidery, source such as preset, text, wheel, swatch photo), harmony rule if used, contrast results, nearest thread and fabric colours.
-- **spec:** garment type, components[] (slot such as bodice, neckline, sleeve, waist, skirt, closure; type; parameters with units; `fromRegion` link), fabrics, and closures.
-- **checks:** the flags from the last draft (safety, fit, seams, sewing), each with status open, fixed, or accepted.
-- **brief export:** every region note and confirmed component becomes one `[client]` line in `brief.md`; every estimate the user has not confirmed becomes a `[proposal]` line. This keeps the atelier rule that client items win and are never deleted.
+- **wearer:** label (no child's name in shared files), age group, and a saved measurement profile: every measurement in cm with its source (tape, scan, size-table suggestion, or estimate), its status (confirmed or suggested), and the date. Scan values never overwrite tape values. A project can hold several wearers; a wearer profile can be reused across projects (section 5.5).
+- **equipment:** sewing machine (straight and zigzag), overlocker (3 or 4 thread), coverstitch, hand only. It sets which seam types the app offers (section 5.3).
+- **fabrics:** per role (main, contrast, lining, interfacing): fibre, weight, width in cm, nap or one-way print, pre-wash shrinkage in % (measured or default).
+- **inspiration[]:** id, kind (photo, sketch, swatch, text), image blob reference, the user's note, and regions[].
+- **region:** id, polygon or mask, element type (neckline, collar, sleeve, bodice, waist, skirt, hem, trim, motif, colour), note, source (user, segmenter, labeller, Claude), confidence, status (proposed or confirmed).
+- **palette:** swatches[] (name, sRGB hex and OKLCH, role, source), harmony rule, contrast results, nearest thread and fabric colours.
+- **spec:** garment type, components[] (slot, type, parameters with units, `fromRegion` link), seam choices per joint, allowance overrides, tolerance settings, closures.
+- **checks:** the flags from the last draft, each with status open, fixed, or accepted. The app never hides a safety flag.
+- **output settings:** printer test-square result, large-format sheet size and sheet layout, projector calibration and selected pieces.
+- **brief export:** every region note and confirmed component becomes a `[client]` line in `brief.md`; every estimate the user has not confirmed becomes a `[proposal]` line.
 
-### 4.4 Where data goes
+## 5. Sewing outputs on every pattern
 
-By default nothing leaves the device: images, masks, and projects sit in IndexedDB, models run in the browser, and the engine runs in the browser. Data leaves the device only when the user exports a file or, later, presses an explicit "Ask Claude" button that names what will be sent.
+### 5.1 Terms (one term per concept)
 
-## 5. Component library (engine work, in folk-dress-atelier)
+- **Sewing line:** the line the needle follows. The engine drafts pieces as sewing lines.
+- **Seam allowance:** the distance from the sewing line to the cutting line, per edge. It depends on the seam type.
+- **Cutting allowance:** extra fabric outside the cutting line for pieces that are rough-cut first: a 5 cm frame margin around a piece that is embroidered before cutting (engine today), and a shrinkage allowance when the fabric is not pre-washed.
+- **Layout margin:** the gap between pieces in a cutting layout or on a large-format sheet (1 cm in the engine's yardage layout, 2 cm on the pattern sheet; verified), and the contingency added to the fabric length (10 % today; verified).
+- **Tolerance (error margin):** how far a real result may differ from the drafted value and still fit, per process step (section 5.4).
 
-Each component is a parametric function with named parameters, ranges in cm or as ratios, defaults per age group, and seam interfaces. Components join only at standard seams: neckline edge, armhole, side seam, shoulder seam, waist seam, and hem. When two components share a seam, the engine compares their lengths and reports the difference.
+### 5.2 Per piece and per edge
+
+Each piece in a `Draft` carries:
+
+- code, name code, size, and fabric role;
+- cut record: count, mirror pair (yes or no), on fold, bias or cross-grain, layer (self, lining, interfacing), and nap direction;
+- grainline (two points) and, for bias pieces, the angle;
+- sewing outline and cutting outline (both in cm), and the cutting-allowance outline where one applies;
+- per edge: name, points, seam type, seam allowance, fold flag, and notches with kind (single, double, triple) and the id of the matching notch on the other piece;
+- internal lines: fold, placement, gather, lengthen or shorten, dart legs, buttonholes, and button marks;
+- label block printed on the piece: code, name, size, cut record, grainline arrow, seam-allowance summary, and the design title.
+
+### 5.3 Seam and finish types
+
+The user's equipment decides which seam types the app offers; each type sets a default seam allowance and a finish. The pilot user has an overlocker, so overlocked finishes are available in the pilot. The defaults below are the engine's current values or common home-sewing practice (recalled, medium); the pilot user confirms them before the pilot toile.
+
+| Seam type | Equipment | Default allowance | Use |
+|---|---|---|---|
+| Plain seam, pressed open, edges overlocked | overlocker | 1.0 cm (1.5 cm on growth seams) | Skirts, side seams |
+| Plain seam, edges zigzagged or pinked | machine only | 1.0 cm | As above without an overlocker |
+| French seam | machine | 1.0 cm (0.5 + 0.5) | Lawn, voile, linen blouses |
+| Flat-felled seam | machine | 1.5 cm | Strong seams on linen and cotton |
+| Overlocked (4-thread) construction seam | overlocker | 0.6 cm | Knits and quick seams (not for growth seams) |
+| Bias-bound edge | machine | 0.6 cm, or none when the binding replaces the allowance | Necklines, armholes |
+| Faced or lined (bagged) edge | machine | 0.6 cm | Gorset, huipil |
+| Hem: double-fold, rolled, or faced | machine or hand | 1 to 4 cm, by fabric and growth | All hems |
+
+When a seam type changes, the engine recomputes the cutting outline, the seam lengths, the fabric requirement, and the assembly steps.
+
+### 5.4 Ease, fabric requirement, and tolerances
+
+- **Ease table:** for each garment and age group, the ease added at chest, waist, hip, upper arm, and sleeve cap, with the body measure and the finished measure. Children's ease defaults come from the engine; the adult table comes in phase 8.
+- **Fabric requirement:** per fabric, from the user's fabric width (not guessed from the name), with nap direction, cutting allowances, pre-wash shrinkage, layout margins, and the 10 % contingency; shown as a cutting layout and a buy length rounded up to 0.1 m.
+- **Tolerances:** each step has a stated tolerance. The engine adds them up for the measures that must fit (head through the neck opening, chest, waist) and flags a design whose margin is smaller than the stack-up.
+
+| Step | Tolerance (proposed) | Label |
+|---|---|---|
+| Drafting (engine numerics) | 0.1 mm | inferred |
+| A4 print scale | 100 mm test square within 0.5 mm | inferred |
+| Large-format print scale | 100 mm test square on each sheet within 0.5 mm | inferred |
+| Projector | 100 mm grid within 1 mm at the centre and at the four corners | inferred |
+| Cutting | 2 mm off the cutting line | inferred |
+| Stitching | 3 mm off the sewing line | inferred |
+
+Example (computed from the proposed values): two side seams cross the chest; each seam moves both pieces, so the girth changes by twice the stitching error per seam. With 3 mm per seam the worst case is ±12 mm and the root-sum-square is ±8.5 mm. That is small against 80 to 100 mm of chest ease, but large against a neck opening that must clear the head by 50 mm, so the head check uses the worst case.
+
+### 5.5 Body measurements are user inputs
+
+Head, neck, upper arm, chest, waist, leg lengths, wrist, and every other body measurement are entered by the user. None is hard-coded for a wearer.
+
+- **Engine today (verified, `dressgen/sizes.py` at 937d298):** custom drafting requires height, chest, waist, hip, back waist length, arm length, shoulder length, and waist to floor. Neck, upper arm, wrist, and head are optional; when they are missing, the engine estimates them from chest or height and adds a warning. Range checks (`RANGES`) and consistency checks (waist against chest, hip against waist, back waist against height) already exist.
+- **Fields:** height, chest, waist, hip, back waist length (C7 to waist), shoulder length, arm length, upper arm, wrist, neck, head, waist to floor, and the finished skirt length; later, for separates and adults, inside leg, waist to knee, crotch depth, and bust measurements. The form shows only the fields the current garment needs, and lists any field that a later step will need.
+- **How to measure:** each field has a short instruction (the engine's text today) and a figure that shows where the tape goes, drawn for the app.
+- **Standard sizes as a starting point:** the user can pick a standard children's size by height. The app fills every field with that size's values as greyed suggestions, and the user confirms or replaces each one. European children's sizes are named by body height in cm (EN 13402; recalled, medium) and come in 6 cm steps: 92, 98, 104, 110, 116, 122, 128, 134, 140, and so on. Sizes such as 120 are not steps, so the picker shows the steps clearly. It also takes any height, in which case values are interpolated between the two nearest sizes and marked as interpolated.
+- **Size table source:** the engine's sizes come from the Ottobre design size charts: pre-schoolers 92 to 122 cm and girls 128 to 170 cm (verified, `dressgen/sizes.py` and the girls chart: 128 to 170 cm in 6 cm steps, with chest, waist, hip, back waist length, arm length, outside leg length, and shoulder length). The engine holds only 110, 122, and 152 today; E1 adds every row of both charts. Neck, upper arm, wrist, and head are not in the charts; the engine derives them from chest or height (inferred formulas), so they always show as estimates, never as table values.
+- **Size range:** the picker offers 104 to 140 cm first, the range that custom drafting is tested on today; sizes outside it open after the regression grid (section 8.3) covers them.
+- **Suggestions:** a value from a size table, or an engine estimate, appears greyed with its source and needs one action from the user to confirm or replace it. The app drafts with suggested values for a preview, but every pattern view, sheet, and projector session shows a "measurement not confirmed" flag until all the values that the garment uses are confirmed.
+- **Checks:** range checks and consistency checks run as the user types; a value outside the range gives a warning, not a block. A value that differs by more than a set step from the last saved value of the same wearer asks for a second look (growth is expected; a typing error is more likely, inferred).
+- **Profiles:** measurements are saved per wearer, with the date, so a later project for the same child starts from the last values and shows how old they are.
+- **Engine change (part of E1):** the engine reports, for every draft, which values it used and whether each was given or estimated, so the app never draws a pattern from an estimate without saying so.
+
+## 6. Assembly instructions with figures
+
+- **Source:** each component brings its own assembly steps as data: action code, pieces, edges joined, notches to match, seam type and allowance, press instruction, and finish. The engine orders the steps from a dependency graph (for example: stay-stitch, darts, shoulder seams, collar, neckline finish, sleeves, side seams, skirt, waist join, closure, hem).
+- **Figures:** each step gets an SVG figure drawn from the real piece geometry: the pieces in the step, right side and wrong side shown by tone, the joined edges highlighted, the matching notches marked, and an arrow for the stitching direction. A step with no useful figure (for example "press the seam open") says so and shows the result of the previous figure.
+- **Text:** steps in Simplified Technical English, one action per step, rendered from codes through i18next.
+- **Outputs:** on screen beside the pieces, and as an A4 PDF assembly booklet.
+- **Checks:** every piece appears in at least one step; every seam edge is joined exactly once; every notch named in a step exists on both pieces; the seam type in the step matches the edge.
+- **D1 to D4:** their current text steps (`seamstress.SEWING`) become the first step library and the regression reference for wording.
+
+## 7. Getting the pattern onto fabric
+
+### 7.1 A4 tiled print (optional)
+
+- A4 portrait tiles with a 1 cm printer margin, 1 cm overlap with dashed guides, tile names (A1, A2, and so on), and a tile map on the first page; port of the engine's `tile_pdf()`.
+- A 10 cm test square on tile A1, measured before the rest is used; the app records the measured value and warns at more than 0.5 mm error.
+- The user chooses the pieces to tile, so a single piece can be printed alone.
+
+### 7.2 Large-format print at 1:1 (plotter or print house)
+
+Large patterns are printed at commercial print houses, at about A0 width. Each pattern piece is separate, so the user lays out the sheets the same way as the projector selection.
+
+- **Sheet size:** presets A4, A3, A2, A1, and A0 (A0 = 84.1 × 118.9 cm; recalled, high), plus a custom width and length for roll printers (for example 91.4 cm wide). A0 is the default.
+- **Layout:** the app proposes a nesting of the selected pieces on as few sheets as it can, with the layout margin and a margin for the printer's unprinted edge; the user moves pieces between sheets, moves and turns them on a sheet (grainline kept visible), and adds or removes sheets. Pieces are never scaled.
+- **On every sheet:** a 10 cm test square, a 10 cm ruler, the sheet number (for example 2 of 3), the design title and size, the legend, and each piece's label.
+- **A piece larger than the sheet:** the app warns and offers two ways: split that piece along a marked line with a 3 cm overlap and match marks (the same rule as projector sections), or tile it on A4. A long rectangle (for example a sash or a ruffle strip) can instead be given as cutting dimensions only, with no paper piece.
+- **Output:** one PDF per sheet size (one page per sheet, at true size) and SVG; the app tells the user to print at 100 % (actual size) and to measure the test square.
+- **Today's D1 to D4:** at size 152, every piece fits A0 except two long rectangles: the D1 sash (193.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the chart JSON, cutting outlines with a 1 cm margin per side). Both suit cutting dimensions.
+
+### 7.3 Projector
+
+- The user selects one piece or several pieces; the selected pieces are shown together at 1:1 in the calibrated area. Each can be moved, turned, and mirrored; the app keeps them from overlapping and shows the grainline of each one, so they can be laid on the fabric grain.
+- A large piece is shown in sections that share 3 cm, with chalk crosses every 10 cm (existing behaviour).
+- Calibration: four-corner calibration corrects keystone only. It does not correct lens distortion (recalled, high).
+- Acceptance test: project a 100 mm grid, measure it on the table with a steel rule, and accept when every 100 mm square is within 1 mm at the centre and at the four corners. The app guides the test and stores the result with the calibration.
+
+Cutting workflow, inspired by Notch, a browser projector app by Good Morning Pins (https://notch.goodmorningpins.com, public feature page). The ideas below come from its feature description; no code, text, or images are copied, and its calibration method and accuracy are not published, so our calibration and grid test stay as above.
+
+- **Show selected or all:** show only the selected pieces, or the whole pattern, on the table.
+- **Tick off cut pieces:** a piece marked as cut fades, so the user sees what is left; the cut list follows the cut record (for example the second of "Cut 2 (mirror)" stays open until it is cut).
+- **Single-piece mode:** choosing a piece moves the others aside; the piece moves, turns in small steps (for example 1° or 2°, to match the fabric grain), and flips for the mirror piece.
+- **Open a fold piece:** a piece cut on the fold can be shown opened out (both halves mirrored along the fold line), for single-layer cutting and for placing embroidery or a print. Our pieces already carry their fold edges (section 3), so the app does this without the user drawing the fold.
+- **Fade to see the fabric:** one key or tap fades the projection to show the fabric and the chalk marks; the next brings it back.
+- **Resume:** the app keeps which pieces are cut, their positions, and the current section, and resumes after a break.
+- **Local only:** projector sessions stay in the browser like the rest of the project (section 4.4).
+- **Not adopted now:** Notch finds pieces in a PDF pattern by its lines. Our pieces come from the engine as vector data, so this is not needed for our patterns. Projecting a PDF pattern that the user already owns could be a later feature (not in any phase yet).
+
+## 8. Component library (engine work, in folk-dress-atelier)
+
+### 8.1 Components
+
+Each component is a parametric function with named parameters, ranges in cm or as ratios, defaults per age group, seam interfaces, and its own assembly steps. Components join only at standard seams: neckline edge, armhole, side seam, shoulder seam, waist seam, and hem. When two components share a seam, the engine compares their lengths and reports the difference.
 
 First set, children's dresses (inferred list, for the pilot user to extend):
 
@@ -95,153 +268,120 @@ First set, children's dresses (inferred list, for the pilot user to extend):
 - **Skirt:** circle (fraction 0.25 to 1.0), gathered (ratio 1.5 to 3.0), gored (4 to 12 gores), A-line, tiered (2 to 3 tiers).
 - **Closure:** back buttons, back zip, side placket. Neck cords are not offered under 7 years (EN 14682, recalled).
 
-Seam checks (first set): collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sleeve cap against armhole with cap ease within a range per sleeve type; skirt waist after gathers against bodice waist; head circumference through the neckline plus closure opening; hem clearance and ribbon length (existing checks).
+### 8.2 Seam checks
 
-Regression rule: D1 to D4 are rewritten as specs, and their pieces must match today's pieces within 1 mm at sizes 110, 122, and 152. This proves the new format before new designs depend on it.
+Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sleeve cap against armhole with cap ease within a range per sleeve type; skirt waist after gathers against bodice waist; head circumference through the neckline plus closure opening, with the tolerance stack-up (section 5.4); hem clearance and ribbon length (existing checks).
 
-## 6. Element recognition (vision)
+### 8.3 Regression rule
 
-Segmentation finds where an element is and what kind it is. It does not give the pattern. A second step turns a region into component parameters, and the user confirms every parameter. The stages below build on each other.
+1. Before the refactor starts, freeze golden JSON from the engine at a fixed commit: every piece of D1 to D4 at sizes 110, 122, and 152, plus custom drafts at 104, 116, 128, and 140 cm.
+2. After the refactor, D1 to D4 are written as specs, and each piece must meet all of these: symmetric Hausdorff distance at most 1 mm between old and new sewing outlines and between old and new cutting outlines; each seam length within 0.5 mm; notch positions within 1 mm; grain angle within 0.5°; cut records, fold flags, and seam allowances identical.
+3. New combinations: the first component set has 4 × 6 × 3 × 6 × 4 × 5 × 3 = 25,920 combinations, or 129,600 drafts at five sizes (computed). That is too many to run on every change. Instead: a compatibility table removes invalid pairs (for example a frill collar on a boat neck); pairwise sampling covers every pair of component types (about 40 combinations, inferred); a size grid covers 104 to 140 cm in 6 cm steps plus the chart sizes. Every sampled draft must pass the seam checks and the assembly checks.
 
-### 6.1 Stage A: manual marker (first milestone)
+## 9. Element recognition (vision), after the pilot
 
-The user draws a polygon or freehand outline and picks the element type from a short list. Zero model download, works on any device, and gives the labelled data the later stages need for testing.
+The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. The vision stages stay in the plan but start only when the pilot shows where they would help.
 
-### 6.2 Stage B: click-to-segment on the device
+- **Stage A, manual marker (milestone 1b):** the user draws a polygon or freehand outline and picks the element type. No download; gives labelled data for later testing.
+- **Stage B, click-to-segment (phase 4, if the pilot asks for it):** a promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
+- **Stage C, garment-part labels (phase 5, if the pilot asks for it):** a permissive detector (RF-DETR Seg or RT-DETR, Apache 2.0 per a vendor blog; check each licence file) fine-tuned on Fashionpedia (48,825 images, 27 categories, 19 parts; verified) and on our own labelled boards. Not Ultralytics YOLO (AGPL-3.0, including trained models; verified, Ultralytics page).
+- **Stage D, region to parameters (phase 5):** pose landmarks (for example MediaPipe Pose, Apache 2.0, recalled) give ratios such as neckline depth over shoulder-to-waist; the app maps ratios to component parameters with a confidence and a slider. Nothing is used until the user confirms it.
+- **Claude as an optional helper:** now, export the board and work on it in Claude Code with the atelier skills (Claude writes `[proposal]` lines into `brief.md`); later, a small service holds an API key and the user presses "Ask Claude" on one item after seeing what will be sent.
+- **WebGPU on the target platforms:** support in Chrome on Linux and in Firefox on Windows and Linux was not checked (recalled, low); the WebAssembly path must work everywhere.
 
-The user clicks the neckline; a promptable segmenter returns a mask; the marker tool adds or removes parts. The encoder runs once per image; each click only runs the small decoder.
+## 10. Phases
 
-| Model | Licence | Size (ONNX) | Speed | Label |
-|---|---|---|---|---|
-| MobileSAM (TinyViT encoder, about 6 M parameters) | Apache 2.0 | encoder 28.0 MB, decoder 16.5 MB | not stated on the model card | verified (model card) |
-| SAM 2.1 Hiera tiny | Apache 2.0 | not stated | encoder 2 to 3 s, decoder 0.1 to 0.5 s per point, Chrome with WebGPU | verified (model card; the encoder figure is inferred from an unrendered template) |
-| EfficientSAM (tiny) | Apache 2.0 | not checked | not checked | recalled |
+Each phase ends with a PR, tests, and a short demo note. Engine changes are made in folk-dress-atelier first.
 
-Runtime: ONNX Runtime Web or transformers.js, with WebGPU where available and WebAssembly otherwise. Safari 26 supports WebGPU on macOS 26, iOS 26, and iPadOS 26 (verified, web.dev, 25 November 2025). On a phone, expect the encoder to take several seconds per image and the first download of about 45 MB (inferred from the sizes above); the model is cached after that.
+| Phase | Delivers | Tested by |
+|---|---|---|
+| 0. Plan | This document | owner's review |
+| 1a. Studio core | React scaffold, engine submodule, D1 to D4 patterns migrated, `PyodideEngine`, measurement form, A4 tiles, large-format sheets laid out by the user, projector with several pieces, display of the sewing outputs the engine already has | section 10.1 |
+| E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; a report of the measurement values used and their source; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
+| 1b. Studio inspiration | Inspiration board, manual marker, palettes, `brief.md` export and import, project file export and import | section 10.2 |
+| 2. Component library: children's dresses | Spec format, components, seam checks, assembly steps with figures, tolerance stack-up, equipment-based seam types; component picker and live flat in the app; D1 to D4 as specs | regression rule (section 8.3); assembly checks (section 6) |
+| 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; review findings become issues; a note on whether vision would have helped |
+| 4. Click-to-segment (only if the pilot asks) | Stage B in a worker | timing on the target desktops; mask overlap against hand-drawn masks on 30 test images |
+| 5. Labels and parameters (only if the pilot asks) | Stages C and D | precision and recall per class; parameter error on 30 hand-measured images |
+| 6. Children's separates | Tops, skirts, and trousers as components | as phase 2 |
+| 7. Phone | Responsive layout, touch marker, installable app, `HttpEngine` option; later a native iPhone wrapper for LiDAR measurement suggestions | device tests; scan against tape |
+| 8. Adults | Women's measurement set, adult blocks, adult ease table, grading; toile always required | as phase 2, plus a pilot toile |
 
-### 6.3 Stage C: automatic garment-part labels
+Order note: phases 7 and 8 can swap if the pilot user wants adult garments before a phone app.
 
-A detector proposes labelled regions (neckline, collar, sleeve, pocket, ruffle) as soon as an image is added; the user accepts, edits, or deletes each one.
+### 10.1 Milestone 1a in detail: studio core
 
-- **Training data:** Fashionpedia has 48,825 images, 27 apparel categories, and 19 apparel parts; its classes include collar, lapel, sleeve, pocket, neckline, ruffle, bow, and applique (verified, Fashionpedia site and the Hugging Face copy). The Hugging Face copy lists CC BY 4.0; the original terms-of-use page was not readable here, and image rights may differ from annotation rights (open question 8).
-- **Domain gap:** Fashionpedia is mostly adult fashion photos (recalled). Children's folk dress, flat sketches, and watercolour illustrations will score lower; fine-tuning on our own labelled boards (from stages A and B) is likely needed (inferred).
-- **Model:** a permissively licensed instance-segmentation model, for example RF-DETR Seg Nano or RT-DETR-based detection plus Stage B for the mask. RF-DETR Seg (all sizes) and RT-DETR are listed as Apache 2.0 (verified, Roboflow blog; check each repository's licence file before use, since the source is a vendor). Some RF-DETR variants are under another licence (PML 1.0), so pick variants with care.
-- **Not Ultralytics YOLO:** Ultralytics states that its code and models, including models trained with its code, are AGPL-3.0 unless an Enterprise licence is bought (verified, Ultralytics licence page). That does not fit the MIT app (section 9).
-- **Training:** fine-tuning a small model fits on a 16 GB laptop GPU (inferred); export to ONNX, quantise to 8 bits, and serve as a static file.
+Tasks:
 
-### 6.4 Stage D: from region to parameters
+1. Add folk-dress-atelier as the submodule `engine/`; add a build step that copies the engine files and the precomputed chart JSON.
+2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests; the `_headers` file for Cloudflare Pages; a note in README.md with the build settings for the owner's Git connection.
+3. Port the atelier web app into `src/pattern/` and `src/output/` as React components: piece views (SVG), downloads, projector, calibration, and the geometry tests.
+4. Write `PyodideEngine` as a Comlink worker singleton; self-host Pyodide, numpy, and shapely; chart sizes stay precomputed JSON.
+5. Build the measurement form and wearer profiles (section 5.5): user inputs for every field the garment needs, how-to-measure text and figure, size-table values as suggestions only, range and consistency checks, the "measurement not confirmed" flag, and saved profiles per wearer.
+6. Show the sewing outputs that exist: seam allowances, notches, grainline, fold lines, cut text, ease values, and fabric requirement; show the engine's construction text for D1 to D4.
+7. Build A4 tiled output (pieces chosen by the user) and large-format output (sheet size, proposed nesting that the user can rearrange, split or tiling for oversize pieces, cutting dimensions for long rectangles), both with test squares.
+8. Extend the projector to show several selected pieces at once, with the cutting workflow of section 7.3 (tick off, single-piece mode, opened fold pieces, fade, resume), and add the guided 100 mm grid test.
 
-1. Find body landmarks in the photo (shoulders, neck base, waist, knees) with an on-device pose model, for example MediaPipe Pose (Apache 2.0, recalled).
-2. Measure the region against the landmarks: neckline depth as a fraction of shoulder-to-waist, width as a fraction of shoulder width, skirt length as a fraction of waist-to-floor, sleeve length as a fraction of arm, skirt flare from the hem width.
-3. Map the measured ratios to the nearest component type and parameters, and scale them to the wearer's measurements.
-4. Show each estimate with a confidence and a slider; nothing is used until the user confirms it.
+Acceptance criteria:
 
-Limits (inferred): perspective, folds, and posing distort ratios; sketches have no reliable proportions; flat lay photos have no body. Expect the confirm step to stay essential.
+- D1 to D4 at 110, 122, and 152 match the atelier's JSON exactly; custom measurements draft in the worker and match the Python output within 0.1 mm.
+- The A4 PDF prints a test square of 100 mm within 0.5 mm on the owner's printer.
+- D1 at size 152 lays out on A0 sheets with every piece at true size; the sash is offered as cutting dimensions or a marked split; a 100 mm test square on each sheet measures within 0.5 mm on a print-house print.
+- The projector shows three selected pieces at once; the 100 mm grid test passes within 1 mm at the centre and the corners on the owner's projector.
+- First load is at most 1 MB of JavaScript, gzipped, before Pyodide is loaded.
+- End-to-end tests pass in Chromium and Firefox on Linux and Windows.
+- The layout works from 1920 px down to 1280 px wide.
 
-### 6.5 Claude as an optional helper
+### 10.2 Milestone 1b in detail: studio inspiration
 
-Reading "a slightly scooped boat neck with a 2 cm binding" from a photo is easier for a large vision model than for a small detector. Two ways, both explicit and opt-in:
+Tasks: project model (schema version 1) in Zustand persisted to IndexedDB, images in their own store; `.zip` export and import; inspiration board (drag and drop photos, sketches, and swatches; text items; a note per item); manual marker with polygon and freehand (perfect-freehand), element type, and note per region; palette tool (presets, colour wheel with OKLCH harmonies, swatch sampling, contrast check, nearest thread colours with the physical-card warning); `brief.md` export and import with `[client]` and `[proposal]` tags; move the atelier's `webapp/` out of the atelier (an atelier PR) once the studio version passes the same tests.
 
-- **Now:** export the board and work on it in Claude Code with the atelier skills; Claude writes `[proposal]` lines into `brief.md`, and the app reads them back.
-- **Later:** a small service holds the API key (a key can never sit in a public web page). The user presses "Ask Claude" on one item; the app shows which image and note will be sent. Cost is per call and depends on image size and model; I have not checked current prices (open question 5).
+Acceptance criteria: a board with 5 images, 8 regions, and a 5-colour palette saves, reloads, exports, and imports with no loss; the exported `brief.md` passes `python -m dressgen.brief check` in CI.
 
-## 7. Palettes
+## 11. Palettes
 
 - **Sources:** presets (folk palettes from the atelier, seasonal), text ("warm earth tones with one bright accent", parsed by keyword rules first), the colour wheel, and colours sampled from a swatch photo (k-means, as in the atelier's `brief palette`).
 - **Harmonies:** complementary, split-complementary, analogous, triadic, tetradic, and monochrome, computed in OKLCH so lightness steps look even (inferred choice).
 - **Checks:** contrast between neighbouring parts (embroidery on ground, trim on body), with a warning when the lightness difference is too small to read at arm's length; a simulated colour-vision-deficiency view.
-- **Matching:** nearest thread colours (DMC, recalled values that must be checked on a physical card, as the atelier already states) and nearest fabric colour names. Screen colour never equals dyed colour; the app says so next to every match.
+- **Matching:** nearest thread colours (DMC, recalled values that must be checked on a physical card) and fabric colour names. Screen colour never equals dyed colour; the app says so next to every match.
 
-## 8. Phases
+## 12. Licences
 
-Each phase ends with a PR, tests, and a short demo note. Phase 2 and Phase 6 changes to the engine are made in folk-dress-atelier first.
+MIT for code and CC BY 4.0 for patterns, charts, documents, and other content. The option to move to AGPL-3.0 later stays open.
 
-| Phase | Delivers | Tested by |
-|---|---|---|
-| 0. Plan | This document, CLAUDE.md, NOTES.md, README | review |
-| 1. Studio shell (first milestone) | App scaffold, existing patterns and projector moved in, project file, inspiration board with notes and manual marker, palette tool, measurements, `brief.md` export | section 8.1 |
-| 2. Component library: children's dresses | Spec format, components and seam checks in the engine; component picker and live flat in the app; D1 to D4 as specs | engine tests for every combination at 104, 110, 122, 140, and 152 cm; seam-length tests; D1 to D4 regression within 1 mm |
-| 3. Click-to-segment | MobileSAM or SAM 2.1 tiny in a worker; masks become regions | timing on a desktop and a phone; mask overlap against hand-drawn masks on 30 test images |
-| 4. Labels and parameters | Garment-part detector, pose landmarks, region-to-parameter mapping with confidence and sliders | precision and recall per class on a held-out set; parameter error against the 30 hand-measured test images |
-| 5. Pilot | The pilot user designs one child's dress from her own board; toile; seamstress-consultant review | the toile itself; review findings become issues |
-| 6. Children's separates | Tops, skirts, and trousers as components | as phase 2 |
-| 7. Adults | Women's measurement set, adult blocks, ease by fit (close, regular, relaxed), grading; toile always required | as phase 2, plus a pilot toile |
-| 8. Phone | Responsive layout, touch marker, installable web app with offline cache, `HttpEngine` option; then a native iPhone wrapper with LiDAR measurement suggestions | device tests on one iPhone and one Android phone; scan against tape on the pilot wearers |
+- **Allowlist for what we add:** MIT, BSD, Apache 2.0, and CC BY 4.0, each listed in `THIRD_PARTY.md`.
+- **Exception for unmodified runtime libraries:** the engine runs on Pyodide (MPL-2.0; verified, npm) and shapely, whose GEOS library is LGPL-2.1 (recalled, high). Both are used unmodified and loaded as separate files, which these licences allow in an MIT app if their notices and source links are kept (recalled, medium; not legal advice). They are listed in `THIRD_PARTY.md` with links to their source. Any change to these libraries, or any other copyleft licence, needs the owner's approval first.
+- **Not allowed:** Ultralytics YOLO (AGPL-3.0 for code and trained models; verified); RF-DETR variants under PML 1.0 and D-FINE checkpoints trained on Objects365 (verified, vendor blog).
+- **Keeping the AGPL-3.0 option open:** the owner can relicense code he wrote; versions already published under MIT stay MIT. A sign-off line (DCO) certifies where a change comes from but is a weak licence grant (recalled, medium). So: write a short contributor licence agreement (CLA) that grants the right to relicense, and accept outside pull requests only after it is in place. Until then, the relicensing clause in `CONTRIBUTING.md` stays as a statement of intent.
+- **Models:** vision models sit behind the `Segmenter` and `Labeller` interfaces, so a model can be swapped without touching the rest of the app.
 
-### 8.1 First milestone in detail: studio shell
+## 13. Decisions for later
 
-Goal: a desktop web app where a user creates a project, adds inspiration, marks elements with notes, builds a palette, enters measurements, sees and projects the existing patterns, and exports a `brief.md` that the atelier accepts. No new pattern components yet.
+These wait for evidence from the pilot (phase 3): more components for the first set; whether to train a garment-part detector on the owner's laptop GPU; whether to add an "Ask Claude" service; whether to sync projects to the NAS; and whether the Fashionpedia image terms allow training and sharing weights.
 
-Tasks:
+## 14. Risks and what I could not verify
 
-1. Add folk-dress-atelier as the submodule `engine/`; add a build step that copies the engine files the web app needs.
-2. Scaffold Svelte 5, TypeScript, and Vite; lint, format, vitest, and Playwright; GitHub Actions for tests and the Pages deploy.
-3. Move the atelier web app (piece views, SVG downloads, projector mode, calibration, geometry tests) into `src/lib/pattern/`, unchanged in behaviour.
-4. Write `PyodideEngine` in a Web Worker behind the `Engine` interface; keep chart sizes as precomputed JSON.
-5. Write the project model (schema version 1), IndexedDB storage, and `.zip` export and import.
-6. Build the inspiration board: add photos, sketches, and swatches by drag and drop; text items; a note per item; the polygon and freehand marker with element type and note per region.
-7. Build the palette tool: presets, colour wheel with harmonies, swatch sampling, contrast check.
-8. Build the measurement form from the atelier's measurement list, with how-to-measure text and range checks.
-9. Write `brief.md` export and import that keep `[client]` and `[proposal]` tags.
-10. Move the atelier's `webapp/` out of the atelier (an atelier PR) once the studio version passes the same tests.
-
-Acceptance criteria:
-
-- A board with 5 images, 8 regions, and a 5-colour palette saves, reloads, exports, and imports with no loss (end-to-end test).
-- The exported `brief.md` passes `python -m dressgen.brief check` with no parse errors (CI test that runs the atelier).
-- D1 to D4 pieces at 110, 122, and 152 match the atelier's JSON exactly; custom measurements draft in the worker and match the Python output within 0.1 mm.
-- The projector mode keeps its calibration and keyboard behaviour (existing `geometry_test.js` passes).
-- First load without Pyodide is under 1 MB of JavaScript (inferred target); Pyodide loads only when the user asks for custom measurements.
-- The layout works from 1280 px wide down to 768 px wide (phone layout comes in phase 8).
-
-## 9. Licence (decided 29 December 2026)
-
-Decision (owner, 29 December 2026): MIT for code and CC BY 4.0 for patterns, charts, documents, and other content, the same as folk-dress-atelier. The owner wants to keep the option to move to AGPL-3.0 later.
-
-What the decision means for models and data:
-
-- Only permissive models and datasets go into the app: MIT, BSD, Apache 2.0, or CC BY 4.0, with their licence notices and attribution kept in a `THIRD_PARTY.md` file, added with the first model. Every model and dataset in this plan is listed with its licence; the ones that do not fit are marked.
-- Do not fit: Ultralytics YOLO (AGPL-3.0 for code and trained models, or a paid Enterprise licence; verified, Ultralytics page); RF-DETR variants under PML 1.0 (verified, Roboflow blog); D-FINE checkpoints trained on Objects365 (verified, Roboflow blog, citing the maintainers).
-- To check before use: the original Fashionpedia terms for the images (open question 8), and each repository's own licence file for the Apache 2.0 models listed in section 6.
-
-How to keep the AGPL-3.0 option open (recalled, not legal advice):
-
-- MIT code can be included in an AGPL-3.0 work, so a later switch needs no rewrite of the code.
-- The copyright holder can relicense future versions. Versions already published under MIT stay available under MIT to anyone who has them.
-- The switch is simple only while the owner holds the copyright in all of the code, or contributors have agreed to relicensing. `CONTRIBUTING.md` asks each contributor to agree, with a sign-off line on each commit (Developer Certificate of Origin, DCO) and an explicit relicensing clause.
-- The vision models sit behind their own interfaces (`Segmenter`, `Labeller` in `src/lib/vision/`), so a model can be swapped, for example for an AGPL-3.0 model after a switch, without touching the rest of the app.
-- Consequences of a later switch to AGPL-3.0: anyone who runs a changed copy as a network service must publish its source; some companies and contributors avoid AGPL code; GPL-family licences have conflicted with App Store terms in the past (recalled), which matters for the iPhone wrapper in phase 8.
-
-## 10. Open questions
-
-1. **Framework:** Svelte (my recommendation) or React?
-2. **Pilot wearer:** for the first dress, which child and which measurements? A tape-measured set is needed before the toile.
-3. **Components:** does the pilot user want other necklines, sleeves, or skirts in the first set (section 5)?
-4. **Detector training:** train and fine-tune the garment-part detector on your laptop GPU, or skip stage C and rely on click-to-segment plus Claude?
-5. **Claude in the app:** chat and Claude Code only, or a small service with an API key later (cost per call, and photos sent to the API)?
-6. **Interface language:** English only, or English, Polish, and Spanish from the start? Text in one file per language costs little at the start and much later.
-7. **Sharing:** should projects stay on one device with file export, or sync to the NAS later?
-8. **Fashionpedia rights:** use it only if the original terms allow model training and redistribution of trained weights; I could not read the original terms page.
-
-## 11. Risks and what I could not verify
-
-- **Component format (high impact, medium likelihood, inferred):** the engine's garments mix drafting and design choices. Splitting them into components with clean seams may need more than one pass; the D1 to D4 regression keeps this honest.
-- **Recognition quality (high impact, high likelihood, inferred):** small models trained on fashion photos will miss children's folk dress, sketches, and illustrations. Mitigation: manual marker first, confirm every estimate, collect labelled boards for fine-tuning.
-- **Pyodide on phones (medium, inferred):** the atelier's notes give about 20 MB for Pyodide plus numpy and shapely (recorded by an earlier session, not measured here, because the CDN was not reachable from this environment). Plus about 45 MB of segmentation models. Mitigation: load on demand, cache, `HttpEngine` for phones.
-- **LiDAR from a web page (medium confidence that it is not possible):** I found WebXR in Safari on visionOS only, and an Apple forum reply that the `immersive-ar` mode is not supported there; I found no sign of WebXR AR or depth sensing in Safari on iOS. So body scanning needs a native wrapper, such as Capacitor with an ARKit plugin (recalled). Check again before phase 8.
-- **Scan accuracy (low confidence, little data):** one study of a smartphone app (Prism Labs, iPhone 13 Pro Max and 14 Pro) scanned 131 adults in minimal form-fitting clothing; it reports body fat against DXA and cites a repeatability of about 0.5 cm for circumferences, not agreement with a tape. I found no data for children or for scans through normal clothes. Scans should suggest values; a tape confirms them.
-- **Colour (certain):** screen colour does not equal dyed fabric or thread; every match is a suggestion to check on a physical card.
-- **Not checked:** EfficientSAM licence and size; MobileSAM speed on phones; SAM 2.1 tiny file sizes; Fashionpedia image rights; current Claude API prices; current Pyodide download size.
+- **Component format (high impact, medium likelihood, inferred):** splitting garments into components with clean seams may need more than one pass; the golden-file regression keeps this honest.
+- **Assembly figures (medium impact, medium likelihood, inferred):** generated figures can be hard to read for complex steps (collars, plackets). Mitigation: a hand-drawn figure can replace a generated one per step.
+- **Recognition quality (high impact, high likelihood, inferred):** small models trained on adult fashion photos will miss children's folk dress, sketches, and illustrations. Mitigation: pilot first, manual marker, confirm every estimate.
+- **Pyodide size and speed (medium, inferred):** 13.9 MB for the Pyodide package (verified, npm), plus numpy and shapely wheels (not measured). Mitigation: load on demand, cache offline.
+- **Projector lens distortion (medium, recalled):** keystone calibration does not fix it; the grid test shows it. If corners fail the 1 mm test, use the centre area or sections.
+- **Large-format scale (low, inferred):** a print house can scale to fit by mistake, and paper can stretch with humidity; the test square on each sheet catches both.
+- **Colour (certain):** screen colour does not equal dyed fabric or thread.
+- **Not checked:** numpy and shapely wheel sizes for Pyodide; WebGPU support in Chrome on Linux and in Firefox; Hugging Face CORS headers under cross-origin isolation; EfficientSAM licence and size; current Claude API prices.
 
 ## Sources
 
-- MobileSAM ONNX model card (licence, file sizes): https://huggingface.co/comet3d/mobile-sam-onnx
-- SAM 2 Hiera tiny ONNX model card (licence, WebGPU timings): https://huggingface.co/SharpAI/sam2-hiera-tiny-onnx
-- Fashionpedia (images, categories, parts): https://fashionpedia.github.io/home
-- Fashionpedia on Hugging Face (licence listed, class names): https://huggingface.co/datasets/detection-datasets/fashionpedia
-- Ultralytics licence page (AGPL-3.0, trained models): https://www.ultralytics.com/license
-- Roboflow, commercially usable detection models (RF-DETR, RT-DETR, D-FINE, YOLOX licences): https://roboflow.com/blog/best-commercially-usable-object-detection-models
-- WebGPU in major browsers (Safari 26): https://web.dev/blog/webgpu-supported-major-browsers
-- WebXR status, 2026 (visionOS only for Safari): https://vr.org/articles/webxr-interop-2026-cross-browser-standard
-- Apple developer forum, WebXR AR module: https://developer.apple.com/forums/thread/826845
-- Smartphone 3D scan study (Prism Labs, adults): https://www.frontiersin.org/articles/10.3389/fmed.2024.1485450/full
+- Cloudflare Pages limits (25 MiB per file, 20,000 files, 500 builds per month): https://developers.cloudflare.com/pages/platform/limits/
+- Cloudflare Pages headers (`_headers`, 100 rules): https://developers.cloudflare.com/pages/configuration/headers/
+- ONNX Runtime Web env flags (multi-threading needs `crossOriginIsolated`): https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html
+- npm registry metadata (licences and versions of pyodide, onnxruntime-web, konva, react-konva, perfect-freehand, culori, react-colorful, zustand, idb-keyval, comlink, i18next, vite-plugin-pwa): https://www.npmjs.com/
+- MobileSAM ONNX model card: https://huggingface.co/comet3d/mobile-sam-onnx
+- SAM 2 Hiera tiny ONNX model card: https://huggingface.co/SharpAI/sam2-hiera-tiny-onnx
+- Fashionpedia: https://fashionpedia.github.io/home
+- Fashionpedia on Hugging Face: https://huggingface.co/datasets/detection-datasets/fashionpedia
+- Ultralytics licence page: https://www.ultralytics.com/license
+- Roboflow, commercially usable detection models: https://roboflow.com/blog/best-commercially-usable-object-detection-models
+- WebGPU in major browsers: https://web.dev/blog/webgpu-supported-major-browsers
+- Notch by Good Morning Pins (projector cutting workflow, inspiration only): https://notch.goodmorningpins.com
+- Engine code read: folk-dress-atelier at commit 937d298 (`geom.py`, `layout.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`, `webapp/`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.

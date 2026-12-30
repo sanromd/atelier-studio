@@ -90,10 +90,13 @@ describe("chart sizes", () => {
     expect(heights).toEqual(["104", "110", "116", "122", "128", "134", "140", "146", "152"]);
     for (const d of DESIGNS) for (const h of heights) expect(apiDraft(d, h).size).toBe(h);
   });
-  it.skipIf(!hasCPython)("match a fresh CPython run of the engine exactly", () => {
+  it.skipIf(!hasCPython)("match a fresh CPython run of the engine", () => {
+    // Same structure, codes, and text; numbers within 1e-9 cm (CPython builds can differ in the last bit).
     for (const d of DESIGNS)
       for (const s of ["110", "122", "152"])
-        expect(cpython(d, s)).toEqual(JSON.parse(fs.readFileSync(path.join(DATA, `${d}_${s}.json`), "utf8")));
+        expect(
+          maxDiff(cpython(d, s), JSON.parse(fs.readFileSync(path.join(DATA, `${d}_${s}.json`), "utf8"))),
+        ).toBeLessThan(1e-9);
   });
 });
 

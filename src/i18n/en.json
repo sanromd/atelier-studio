@@ -301,7 +301,9 @@
     "exported": "Saved {{file}}. The .zip holds project.json, brief.md, and the images: unzip it into designs/<slug>/ of a design repository to use it with the atelier.",
     "imported": "Imported \"{{title}}\": {{items}} board items, {{regions}} regions, {{colours}} colours.",
     "importFailed": "Not imported: {{problems}}",
-    "stored": "Saved on this device only. Export a .zip to keep a copy or to share it."
+    "stored": "Saved on this device only. Export a .zip to keep a copy or to share it.",
+    "saving": "Saving on this device…",
+    "saved": "All changes saved on this device."
   },
   "freedom": {
     "strict": "strict: use only the brief, ask for every gap",

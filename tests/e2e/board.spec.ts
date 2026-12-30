@@ -127,10 +127,10 @@ test("board, regions, and palette save, reload, export, and import with no loss"
   await expect(page.getByTestId("palette-wheel").locator("circle")).toHaveCount(3);
 
   // reload: everything is still there (wait for the last IndexedDB write first)
-  await page.waitForTimeout(500);
+  await expect(page.getByTestId("save-state")).toHaveAttribute("data-state", "saved");
   await page.reload();
   await page.getByTestId("nav-board").click();
-  await expect(page.getByTestId("board-items").locator("li")).toHaveCount(6);
+  await expect(page.getByTestId("board-items").locator("li")).toHaveCount(6, { timeout: 20_000 });
   await expect(page.getByTestId("project-title")).toHaveValue("Parade dress");
   const a = await exported(page);
   const pa = JSON.parse(strFromU8(a["project.json"]));

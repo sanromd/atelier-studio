@@ -1,7 +1,8 @@
 // Project choice, title, freedom, wearer, export and import (.zip and brief.md), delete.
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useStudio } from "../app/store";
+import { onSaveChange, savePending } from "../app/storage";
 import { currentProject, imagesSettled, useProjects } from "../model/projects";
 import { FREEDOMS, slugify, type Freedom, type Project } from "../model/project";
 import { images, imageSize } from "../model/images";
@@ -29,6 +30,7 @@ export function ProjectBar() {
   const importWearer = useStudio((x) => x.importWearer);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const saving = useSyncExternalStore(onSaveChange, () => savePending() > 0);
   const wearer = (q: Project) => wearers.find((w) => w.id === q.wearerId) ?? null;
 
   const problemText = (code: string) => {
@@ -177,6 +179,9 @@ export function ProjectBar() {
       ) : (
         <p className="hint">{t("project.stored")}</p>
       )}
+      <p className="hint" data-testid="save-state" data-state={saving ? "saving" : "saved"}>
+        {t(saving ? "project.saving" : "project.saved")}
+      </p>
     </section>
   );
 }

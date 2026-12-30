@@ -9,3 +9,4 @@ public/data/
 public/engine/
 public/pyodide/
 *.tsbuildinfo
+.wrangler

@@ -1,0 +1,11 @@
+// Cloudflare Workers Builds settings. The site is static: Cloudflare serves dist/ and its _headers file.
+// With this file, `wrangler deploy` (main) and `wrangler versions upload` (other branches, pull request previews)
+// use the same settings, and wrangler does not try to configure the project by itself.
+{
+  "name": "atelier-studio",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+}

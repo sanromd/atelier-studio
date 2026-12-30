@@ -1,10 +1,10 @@
 // All user-facing text goes through i18next keys (English only for now).
 // Namespace "translation": the app's own strings (en.json).
-// Namespace "engine": the engine's text codes (engine/webapp/data/api/strings_en.json, written by the engine).
+// Namespace "engine": the engine's text codes (engine/data/api/strings_en.json, written by the engine).
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./en.json";
-import engineEn from "../../engine/webapp/data/api/strings_en.json";
+import engineEn from "../../engine/data/api/strings_en.json";
 import type { ApiText, ApiValue } from "../engine/types";
 
 void i18n.use(initReactI18next).init({

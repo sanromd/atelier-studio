@@ -1,4 +1,4 @@
-// Homography from the cutting table (cm) to the screen (px), ported from folk-dress-atelier webapp/geometry.js.
+// Homography from the cutting table (cm) to the screen (px), first written for the folk-dress-atelier web viewer.
 import type { Pt } from "../../engine/types";
 
 export type H3 = number[]; // 3x3, row-major

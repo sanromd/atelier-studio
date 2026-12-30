@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStudio } from "../app/store";
-import { currentProject, useProjects } from "../model/projects";
+import { currentProject, imagesSettled, useProjects } from "../model/projects";
 import { FREEDOMS, slugify, type Freedom, type Project } from "../model/project";
 import { images, imageSize } from "../model/images";
 import { exportBundle, importBundle } from "../model/bundle";
@@ -49,6 +49,7 @@ export function ProjectBar() {
 
   async function importFile(f: File) {
     const bytes = new Uint8Array(await f.arrayBuffer());
+    await imagesSettled();
     const taken = { projects: new Set(s.projects.map((x) => x.id)), images: new Set(await images.ids()) };
     const r = await importBundle(f.name, bytes, images, taken, { date: today(), size: imageSize });
     if (!r.ok) {

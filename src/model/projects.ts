@@ -32,6 +32,10 @@ export interface ProjectsState {
 
 type Persisted = Pick<ProjectsState, "projects" | "currentId">;
 
+/** Image deletions run one after another; an import waits for them so a freed image id is not reused early. */
+let pending: Promise<void> = Promise.resolve();
+export const imagesSettled = (): Promise<void> => pending;
+
 export function createProjectStore(
   storage: PersistStorage<Persisted> | undefined = defaultStorage as unknown as PersistStorage<Persisted>,
   imageStore: ImageStore = defaultImages,
@@ -46,12 +50,15 @@ export function createProjectStore(
         };
         const editItem = (itemId: string, f: (it: BoardItem) => BoardItem) =>
           edit((p) => ({ ...p, items: p.items.map((it) => (it.id === itemId ? f(it) : it)) }));
-        const dropImages = async (items: BoardItem[]) => {
-          for (const it of items)
-            if (it.image) {
-              forgetImageUrl(it.image.id);
-              await imageStore.remove(it.image.id);
-            }
+        const dropImages = (items: BoardItem[]): Promise<void> => {
+          pending = pending.then(async () => {
+            for (const it of items)
+              if (it.image) {
+                forgetImageUrl(it.image.id);
+                await imageStore.remove(it.image.id);
+              }
+          });
+          return pending;
         };
         return {
           projects: [],

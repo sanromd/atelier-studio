@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { loadMeta } from "../engine/charts";
+import type { ChartSize, DesignId, EngineMeta } from "../engine/types";
+import { useStudio, type View } from "./store";
+import { useDraft } from "./draft";
+import { PatternView } from "../pattern/PatternView";
+import { MeasurementForm } from "./MeasurementForm";
+import { PrintView } from "../output/print/PrintView";
+import { ProjectorView } from "../output/projector/ProjectorView";
+import { StatusFlags } from "./StatusFlags";
+
+const VIEWS: View[] = ["pattern", "measure", "print", "project"];
+
+export function App() {
+  const { t } = useTranslation();
+  const [meta, setMeta] = useState<EngineMeta | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { view, setView, design, setDesign, size, setSize, wearers } = useStudio();
+  useEffect(() => {
+    loadMeta().then(setMeta, (e: Error) => setError(e.message));
+  }, []);
+  const ds = useDraft(meta, design, size, wearers);
+
+  if (error) return <p className="err">{t("app.loadError", { message: error })}</p>;
+  if (!meta) return <p className="status">{t("app.loading")}</p>;
+
+  const sizeValue = size.kind === "chart" ? `chart:${size.size}` : `wearer:${size.wearerId}`;
+  return (
+    <div className="app">
+      <header className="top">
+        <h1>{t("app.title")}</h1>
+        <span className="tagline">{t("app.tagline")}</span>
+        <nav>
+          {VIEWS.map((v) => (
+            <button
+              key={v}
+              className={v === view ? "tab on" : "tab"}
+              onClick={() => setView(v)}
+              data-testid={`nav-${v}`}
+            >
+              {t(`nav.${v}`)}
+            </button>
+          ))}
+        </nav>
+      </header>
+      <section className="pick row">
+        <label>
+          {t("design.label")}{" "}
+          <select value={design} onChange={(e) => setDesign(e.target.value as DesignId)} data-testid="design">
+            {meta.designs.map((d) => (
+              <option key={d.id} value={d.id}>
+                {t("design.option", { id: d.id, title: d.title, countries: d.countries.join(" + ") })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("size.label")}{" "}
+          <select
+            value={sizeValue}
+            data-testid="size"
+            onChange={(e) => {
+              const [kind, v] = e.target.value.split(":");
+              setSize(kind === "chart" ? { kind: "chart", size: v as ChartSize } : { kind: "wearer", wearerId: v });
+            }}
+          >
+            {meta.sizes.map((s) => (
+              <option key={s} value={`chart:${s}`}>
+                {t("size.chart", { size: s })}
+              </option>
+            ))}
+            {wearers.map((w) => (
+              <option key={w.id} value={`wearer:${w.id}`}>
+                {t("size.wearer", { label: w.label })}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!wearers.length && <span className="hint">{t("size.noWearer")}</span>}
+      </section>
+      <StatusFlags meta={meta} ds={ds} />
+      <main>
+        {view === "pattern" && <PatternView ds={ds} />}
+        {view === "measure" && <MeasurementForm meta={meta} />}
+        {view === "print" && <PrintView ds={ds} />}
+        {view === "project" && <ProjectorView ds={ds} />}
+      </main>
+    </div>
+  );
+}

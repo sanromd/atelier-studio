@@ -310,3 +310,147 @@ td.num {
   font-size: 15px;
   pointer-events: none;
 }
+
+/* ---- inspiration board, marker, palette (milestone 1b) */
+.projectbar .row {
+  margin: 4px 0;
+}
+.filebtn {
+  display: inline-block;
+  border: 1px solid #c9c2b2;
+  background: #fff;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.filebtn input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+button.danger {
+  background: #a4161a;
+  color: #fff;
+  border-color: #a4161a;
+}
+.board-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.board-main {
+  min-width: 0;
+}
+.board-side {
+  background: #fff;
+  border: 1px solid #e0dacd;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.stagewrap {
+  background: #faf8f3;
+  border: 1px solid #e0dacd;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.marker-stage {
+  cursor: crosshair;
+  background: #e9e4d8;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+}
+.stack textarea,
+.stack input,
+.briefline input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.itemlist {
+  columns: 3;
+  font-size: 13px;
+}
+.linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #5b3a29;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.linkish.on {
+  font-weight: 600;
+}
+.regions {
+  padding-left: 0;
+  list-style: none;
+}
+.region {
+  border: 1px solid #e0dacd;
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin: 6px 0;
+}
+.region.on {
+  border-color: #c47f00;
+  background: #fff8e6;
+}
+.briefline {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  border-bottom: 1px solid #eee;
+  padding: 4px 0;
+}
+.chip {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  vertical-align: middle;
+}
+.palette-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.swatches,
+.contrast {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.swatches td,
+.swatches th,
+.contrast td,
+.contrast th {
+  padding: 3px 6px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+.swatches input {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 60px;
+}
+.hexin {
+  width: 7em;
+  font-family: ui-monospace, monospace;
+}
+.contrast tr.low td {
+  background: #fff3f0;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.wheelrow {
+  align-items: flex-start;
+  gap: 24px;
+}

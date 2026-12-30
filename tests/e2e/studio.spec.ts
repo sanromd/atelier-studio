@@ -18,7 +18,7 @@ test("layout fits from 1920 px down to 1280 px wide", async ({ page }) => {
   for (const width of [1920, 1600, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await start(page);
-    for (const v of ["pattern", "measure", "print", "project"]) {
+    for (const v of ["board", "palette", "pattern", "measure", "print", "project"]) {
       await page.getByTestId(`nav-${v}`).click();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${v} at ${width}px`).toBeLessThanOrEqual(0);

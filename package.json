@@ -21,12 +21,18 @@
   },
   "dependencies": {
     "comlink": "^4.4.2",
+    "culori": "^4.0.2",
+    "fflate": "^0.8.4",
     "i18next": "^27.2.17",
     "idb-keyval": "^6.3.0",
+    "konva": "^10.14.0",
+    "perfect-freehand": "^1.2.3",
     "pyodide": "314.0.8",
     "react": "^19.3.1",
+    "react-colorful": "^5.9.0",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.5",
+    "react-konva": "^19.3.2",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
@@ -34,6 +40,7 @@
     "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
+    "@types/culori": "^4.0.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

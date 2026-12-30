@@ -12,6 +12,12 @@ Libraries that the app ships or loads. Development tools (Vite, TypeScript, ESLi
 | zustand | MIT | https://github.com/pmndrs/zustand |
 | idb-keyval | Apache 2.0 | https://github.com/jakearchibald/idb-keyval |
 | comlink | Apache 2.0 | https://github.com/GoogleChromeLabs/comlink |
+| konva | MIT | https://github.com/konvajs/konva |
+| react-konva, its-fine, react-reconciler | MIT | https://github.com/konvajs/react-konva, https://github.com/pmndrs/its-fine, https://github.com/facebook/react |
+| perfect-freehand | MIT | https://github.com/steveruizok/perfect-freehand |
+| culori | MIT | https://github.com/Evercoder/culori |
+| react-colorful | MIT | https://github.com/omgovich/react-colorful |
+| fflate | MIT | https://github.com/101arrowz/fflate |
 
 ## Engine runtime (loaded as separate files, unmodified)
 

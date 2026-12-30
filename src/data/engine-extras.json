@@ -306,5 +306,432 @@
     }
    ]
   }
+ ],
+ "threads": [
+  {
+   "name": "garnet",
+   "hex": "#6e0f1a",
+   "dmc": "815"
+  },
+  {
+   "name": "red_dk",
+   "hex": "#8f1420",
+   "dmc": "304"
+  },
+  {
+   "name": "red",
+   "hex": "#b3182a",
+   "dmc": "321"
+  },
+  {
+   "name": "red_br",
+   "hex": "#d42a36",
+   "dmc": "666"
+  },
+  {
+   "name": "coral",
+   "hex": "#e6534a",
+   "dmc": "3801"
+  },
+  {
+   "name": "pink",
+   "hex": "#ec7a86",
+   "dmc": "3705"
+  },
+  {
+   "name": "pink_lt",
+   "hex": "#f5a8ae",
+   "dmc": "3706"
+  },
+  {
+   "name": "rosa_mx",
+   "hex": "#c8186f",
+   "dmc": "917"
+  },
+  {
+   "name": "rosa_lt",
+   "hex": "#e05a9c",
+   "dmc": "3607"
+  },
+  {
+   "name": "orange_dk",
+   "hex": "#c4471b",
+   "dmc": "900"
+  },
+  {
+   "name": "orange",
+   "hex": "#e3701f",
+   "dmc": "946"
+  },
+  {
+   "name": "marigold",
+   "hex": "#f2961e",
+   "dmc": "740"
+  },
+  {
+   "name": "yellow",
+   "hex": "#f7b733",
+   "dmc": "972"
+  },
+  {
+   "name": "yellow_lt",
+   "hex": "#fbd66b",
+   "dmc": "744"
+  },
+  {
+   "name": "green_dk",
+   "hex": "#1f4d2b",
+   "dmc": "890"
+  },
+  {
+   "name": "green",
+   "hex": "#2f7a3a",
+   "dmc": "699"
+  },
+  {
+   "name": "green_md",
+   "hex": "#4f9a3e",
+   "dmc": "702"
+  },
+  {
+   "name": "green_lt",
+   "hex": "#8cc152",
+   "dmc": "704"
+  },
+  {
+   "name": "olive",
+   "hex": "#6b7a2a",
+   "dmc": "580"
+  },
+  {
+   "name": "blue_dk",
+   "hex": "#1d2f6f",
+   "dmc": "820"
+  },
+  {
+   "name": "blue",
+   "hex": "#2f4fa3",
+   "dmc": "797"
+  },
+  {
+   "name": "blue_md",
+   "hex": "#4a6fc2",
+   "dmc": "798"
+  },
+  {
+   "name": "blue_lt",
+   "hex": "#7f9bdb",
+   "dmc": "799"
+  },
+  {
+   "name": "celeste",
+   "hex": "#74acdf",
+   "dmc": "3755"
+  },
+  {
+   "name": "celeste_lt",
+   "hex": "#a8cbea",
+   "dmc": "3325"
+  },
+  {
+   "name": "violet",
+   "hex": "#5b2a86",
+   "dmc": "550"
+  },
+  {
+   "name": "violet_lt",
+   "hex": "#8a5bb5",
+   "dmc": "553"
+  },
+  {
+   "name": "black",
+   "hex": "#141414",
+   "dmc": "310"
+  },
+  {
+   "name": "ivory",
+   "hex": "#f2ead8",
+   "dmc": "3865"
+  },
+  {
+   "name": "white",
+   "hex": "#fafaf7",
+   "dmc": "B5200"
+  },
+  {
+   "name": "ecru",
+   "hex": "#e8dcc4",
+   "dmc": "Ecru"
+  },
+  {
+   "name": "gold",
+   "hex": "#c9962b",
+   "dmc": "3820"
+  },
+  {
+   "name": "brown",
+   "hex": "#3b2416",
+   "dmc": "3371"
+  }
+ ],
+ "thread_cases": [
+  {
+   "hex": "#a4161a",
+   "thread": "red",
+   "delta_e": 7.241
+  },
+  {
+   "hex": "#1e7b4a",
+   "thread": "green",
+   "delta_e": 8.8345
+  },
+  {
+   "hex": "#f2ead8",
+   "thread": "ivory",
+   "delta_e": 0.0
+  },
+  {
+   "hex": "#6fa8dc",
+   "thread": "celeste",
+   "delta_e": 1.6321
+  },
+  {
+   "hex": "#f2961e",
+   "thread": "marigold",
+   "delta_e": 0.0
+  },
+  {
+   "hex": "#c8186f",
+   "thread": "rosa_mx",
+   "delta_e": 0.0
+  },
+  {
+   "hex": "#808080",
+   "thread": "celeste_lt",
+   "delta_e": 33.0722
+  },
+  {
+   "hex": "#000000",
+   "thread": "black",
+   "delta_e": 6.3189
+  },
+  {
+   "hex": "#ffffff",
+   "thread": "white",
+   "delta_e": 2.3628
+  },
+  {
+   "hex": "#3c6e71",
+   "thread": "green_dk",
+   "delta_e": 28.0057
+  },
+  {
+   "hex": "#d9b26f",
+   "thread": "yellow_lt",
+   "delta_e": 21.8009
+  },
+  {
+   "hex": "#7b2cbf",
+   "thread": "violet",
+   "delta_e": 28.7429
+  },
+  {
+   "hex": "#e5989b",
+   "thread": "pink_lt",
+   "delta_e": 6.1451
+  },
+  {
+   "hex": "#264653",
+   "thread": "black",
+   "delta_e": 25.568
+  },
+  {
+   "hex": "#b5838d",
+   "thread": "pink_lt",
+   "delta_e": 19.5166
+  }
+ ],
+ "palettes": [
+  {
+   "id": "D1",
+   "title": "Dos Chinas",
+   "countries": [
+    "Argentina",
+    "Mexico"
+   ],
+   "colours": [
+    {
+     "name": "cochineal",
+     "hex": "#a4161a",
+     "note": "Mexican cochineal red"
+    },
+    {
+     "name": "emerald",
+     "hex": "#1e7b4a",
+     "note": "Łowicz 1930s green / Mexican jade"
+    },
+    {
+     "name": "ivory",
+     "hex": "#f2ead8",
+     "note": "warm ivory instead of optical white (kinder to olive skin)"
+    },
+    {
+     "name": "celeste",
+     "hex": "#6fa8dc",
+     "note": "Argentine celeste, one step deeper than the flag tone"
+    },
+    {
+     "name": "marigold",
+     "hex": "#f2961e",
+     "note": "cempasúchil / Łowicz orange"
+    },
+    {
+     "name": "rosa",
+     "hex": "#c8186f",
+     "note": "rosa mexicano"
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "title": "Pampa i Łowicz",
+   "countries": [
+    "Argentina",
+    "Poland"
+   ],
+   "colours": [
+    {
+     "name": "emerald",
+     "hex": "#1e7b4a",
+     "note": "Łowicz 1930s green / Mexican jade"
+    },
+    {
+     "name": "grass",
+     "hex": "#4c9a2a",
+     "note": "Łowicz pasiak light green"
+    },
+    {
+     "name": "celeste",
+     "hex": "#6fa8dc",
+     "note": "Argentine celeste, one step deeper than the flag tone"
+    },
+    {
+     "name": "ivory",
+     "hex": "#f2ead8",
+     "note": "warm ivory instead of optical white (kinder to olive skin)"
+    },
+    {
+     "name": "marigold",
+     "hex": "#f2961e",
+     "note": "cempasúchil / Łowicz orange"
+    },
+    {
+     "name": "black",
+     "hex": "#161616",
+     "note": "Łowicz gorset velvet"
+    },
+    {
+     "name": "pampa_brown",
+     "hex": "#3b2416",
+     "note": "guarda pampa ground"
+    },
+    {
+     "name": "cream",
+     "hex": "#e8dcc4",
+     "note": "undyed wool (guarda pampa figures)"
+    }
+   ]
+  },
+  {
+   "id": "D3",
+   "title": "Wianek Tehuano",
+   "countries": [
+    "Poland",
+    "Mexico"
+   ],
+   "colours": [
+    {
+     "name": "garnet",
+     "hex": "#5a1022",
+     "note": "Tehuana-style velvet ground"
+    },
+    {
+     "name": "rosa",
+     "hex": "#c8186f",
+     "note": "rosa mexicano"
+    },
+    {
+     "name": "marigold",
+     "hex": "#f2961e",
+     "note": "cempasúchil / Łowicz orange"
+    },
+    {
+     "name": "emerald",
+     "hex": "#1e7b4a",
+     "note": "Łowicz 1930s green / Mexican jade"
+    },
+    {
+     "name": "celeste",
+     "hex": "#6fa8dc",
+     "note": "Argentine celeste, one step deeper than the flag tone"
+    },
+    {
+     "name": "ivory",
+     "hex": "#f2ead8",
+     "note": "warm ivory instead of optical white (kinder to olive skin)"
+    }
+   ]
+  },
+  {
+   "id": "D4",
+   "title": "Tres Patrias · Trzy Ojczyzny",
+   "countries": [
+    "Argentina",
+    "Poland",
+    "Mexico"
+   ],
+   "colours": [
+    {
+     "name": "cobalt",
+     "hex": "#22408f",
+     "note": "Kraków-style gorset velvet / talavera blue"
+    },
+    {
+     "name": "saffron",
+     "hex": "#e9a23b",
+     "note": "skirt base of D4"
+    },
+    {
+     "name": "ivory",
+     "hex": "#f2ead8",
+     "note": "warm ivory instead of optical white (kinder to olive skin)"
+    },
+    {
+     "name": "teal",
+     "hex": "#13706e",
+     "note": "Kraków sawtooth ribbon"
+    },
+    {
+     "name": "rosa",
+     "hex": "#c8186f",
+     "note": "rosa mexicano"
+    },
+    {
+     "name": "emerald",
+     "hex": "#1e7b4a",
+     "note": "Łowicz 1930s green / Mexican jade"
+    },
+    {
+     "name": "cochineal",
+     "hex": "#a4161a",
+     "note": "Mexican cochineal red"
+    },
+    {
+     "name": "celeste",
+     "hex": "#6fa8dc",
+     "note": "Argentine celeste, one step deeper than the flag tone"
+    }
+   ]
+  }
  ]
 }

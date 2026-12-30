@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install numpy shapely
+      - run: pip install numpy shapely pillow
       - name: Poppler, to render the PDF and measure the test square
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm ci
@@ -29,8 +29,10 @@ jobs:
         run: npm run engine
       - run: npm run lint
       - run: npm run typecheck
-      - name: Unit tests (layout, PDF, measurements, projector, engine in Pyodide against CPython)
+      - name: Unit tests (layout, PDF, measurements, projector, engine in Pyodide against CPython, project round trip, exported brief.md through `python -m dressgen.brief check --strict`)
         run: npm test
+        env:
+          REQUIRE_PYTHON: "1"
       - name: Build and first-load budget
         run: npm run build
       - uses: actions/upload-artifact@v4

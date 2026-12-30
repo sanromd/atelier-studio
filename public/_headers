@@ -1,0 +1,10 @@
+# Cloudflare Pages response headers (https://developers.cloudflare.com/pages/configuration/headers/).
+# Cross-origin isolation for the vision workers (plan section 4.5); every file is served from this site.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+
+/pyodide/*
+  Cache-Control: public, max-age=31536000, immutable

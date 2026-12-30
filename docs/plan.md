@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Nothing is built yet; milestone 1a is next.
+Status: approved by the owner, 30 December 2026. Milestone 1a is built and in review; engine work E1 and milestone 1b are next.
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -183,7 +183,7 @@ When a seam type changes, the engine recomputes the cutting outline, the seam le
 | Step | Tolerance (proposed) | Label |
 |---|---|---|
 | Drafting (engine numerics) | 0.1 mm | inferred |
-| Print scale (any page size) | 100 mm test square on each sheet and on the first tile of each tiled set within 0.5 mm | inferred |
+| Print scale (any page size) | 100 mm test square on each sheet and on the first page of each tiled set within 0.5 mm | inferred |
 | Projector | 100 mm grid within 1 mm at the centre and at the four corners of the usable area | inferred |
 | Cutting | 2 mm off the cutting line | inferred |
 | Stitching | 3 mm off the sewing line | inferred |
@@ -225,7 +225,7 @@ One print output serves home printers, plotters, and print houses: the user pick
 - **Pieces:** the user chooses which pieces to print, so a single piece can be printed alone.
 - **Fit or tile:** a piece whose cutting outline fits inside the printable area of one page goes on one page. A piece that does not fit is tiled across several pages of the same size, with a 1 cm overlap, dashed overlap guides, match marks, tile names (column letter and row number, for example A1, B2), and a tile map on the first page of the set. Pieces are never scaled.
 - **Several pieces per sheet:** the app proposes a nesting of the pieces that fit on a page, on as few pages as it can, with the layout margin; the user moves pieces between sheets, moves and turns them on a sheet (grainline kept visible), and adds or removes sheets.
-- **Test squares:** a 10 cm test square on every output: on each sheet, and on the first tile of each tiled set, measured before the rest is used. Every page also carries a 10 cm scale bar, so a page printed at the wrong scale is found before it is cut. The app records the measured value per printer and page size and warns at more than 0.5 mm error.
+- **Test squares:** a 10 cm test square on every output: on each sheet, and on the first page of each tiled set (the page with the tile map, so the square never covers pattern lines), measured before the rest is used. A sheet whose pieces leave no free corner says which page of the job carries the square. Every page also carries a 10 cm scale bar, so a page printed at the wrong scale is found before it is cut. The app records the measured value per printer and page size and warns at more than 0.5 mm error.
 - **On every page:** the page number (for example 2 of 9), the design title and size, the legend, and the label of each piece on it.
 - **Long rectangles:** a sash, waistband, or ruffle strip can be given as cutting dimensions only, with no paper piece, instead of being tiled.
 - **Output:** one PDF per print job (one page per sheet or tile, at true size) and SVG; the app tells the user to print at 100 % (actual size) and to measure the test square.

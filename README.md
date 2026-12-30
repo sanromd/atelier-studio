@@ -2,7 +2,7 @@
 
 A design app that turns inspiration (descriptions, sketches, photos, fabric swatches, and colour palettes) into practical sewing patterns. It uses the [folk-dress-atelier](https://github.com/sanromd/folk-dress-atelier) pattern engine.
 
-Status: planning. Read [docs/plan.md](docs/plan.md) for the architecture, phases, and first milestone. Nothing is built yet. The app will be built with React, TypeScript, and Vite.
+Status: milestone 1a (studio core) is built: the D1 to D4 example dresses at three chart sizes, drafting for a child's own measurements in the browser, wearer profiles, printing at 1:1 on any page size, and a multi-piece projector. Read [docs/plan.md](docs/plan.md) for the architecture and the phases. Built with React, TypeScript, and Vite.
 
 ## Scope
 
@@ -12,11 +12,42 @@ Status: planning. Read [docs/plan.md](docs/plan.md) for the architecture, phases
 - Patterns reach the fabric three ways: A4 tiled print, large sheets at 1:1 from a plotter or print house (you choose the pieces on each sheet), or a projector over the cutting table.
 - Photos and projects stay on your device unless you export them.
 
+## Run it
+
+Needs Node.js 22 or later, git, and Python 3 with numpy and shapely (Python is only for the tests and `tools/export_engine_extras.py`).
+
+```
+git clone --recurse-submodules https://github.com/sanromd/atelier-studio.git
+cd atelier-studio
+npm ci
+npm run engine      # copies the engine and Pyodide into public/ and downloads the numpy and shapely wheels
+npm run dev         # http://localhost:5173
+```
+
+- `npm run engine` downloads the two wheels from the Pyodide CDN for the exact Pyodide version in `package-lock.json` and checks each against the SHA-256 in `pyodide-lock.json`. The site then serves them itself. Without the wheels (`node tools/build-engine.mjs --no-wheels`), the chart sizes, print, and projector work, but drafting for own measurements does not.
+- `npm test` runs the unit tests; `npm run test:e2e` runs the browser tests in Chromium and Firefox after `npm run build`; `npm run lint` and `npm run typecheck` check the code.
+- `npm run build` writes the site to `dist/` and fails when the first-load JavaScript is over 1 MB gzipped.
+
+## Hosting on Cloudflare Pages
+
+Cloudflare builds the site from this repository with its Git integration; no API token is needed. In the Cloudflare dashboard, create a Pages project, connect it to Git, choose `sanromd/atelier-studio`, and set:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | (empty: the repository root) |
+| Environment variable | `NODE_VERSION` = `22` |
+
+The engine is the git submodule `engine/` (the public repository folk-dress-atelier); the build clones it. The file `public/_headers` sets the cross-origin isolation headers. Each pull request gets a preview address.
+
 ## Licences
 
 - **MIT** (`LICENSE`) covers the code.
 - **CC BY 4.0** (`LICENSE-CC-BY-4.0.txt`) covers the patterns, charts, documents, and other content, including this README and the files in `docs/`. Attribute as: "atelier-studio by Damian San Roman Alerigi, CC BY 4.0", with a link to this repository.
-- Third-party libraries, models, and datasets keep their own licences; they are listed in `THIRD_PARTY.md` once the first one is added. The engine runs on Pyodide (MPL-2.0) and shapely with GEOS (LGPL-2.1), used unmodified.
+- Third-party libraries keep their own licences; they are listed in [THIRD_PARTY.md](THIRD_PARTY.md). The engine runs on Pyodide (MPL-2.0) and shapely with GEOS (LGPL-2.1), used unmodified.
 - Contributions: read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
 
 Traditional motifs, stitches, and garment forms belong to the communities that made them. These licences cover only the original code, drawings, patterns, and text made here. The outputs that you generate for your own designs are yours.

@@ -11,6 +11,7 @@ Labels: **verified** means read in a source or computed here; **recalled** means
 - **Hosting:** Cloudflare Pages in place of GitHub Pages, because it can send the cross-origin isolation headers (section 4.5). The owner created a Cloudflare account on 30 December 2026.
 - **Platforms:** Windows and Linux desktops first, in Chrome, Edge, and Firefox (owner). Mac and phones later.
 - **Outputs:** three ways to get a pattern onto fabric: A4 tiled print (optional), large-format print at 1:1 where the user chooses the pieces on each sheet and the sheet size (A0 at a print house by default), and projector with one or several selected pieces at once (owner; section 7). The projector gets a cutting workflow inspired by Notch (owner's suggestion; section 7.3).
+- **Measurements:** every body measurement is a user input (owner, 30 December 2026); size-table values and estimates are only suggestions that the user confirms or replaces (section 5.5).
 - **Sewing outputs:** every pattern carries seam allowance, seam and finish type, notches, grainline, fold lines, cut counts, piece labels, ease, fabric requirement, cutting allowances and margins, and tolerances (owner and review; section 5).
 - **Assembly instructions:** every pattern has itemized assembly steps with a figure for each step where possible (owner; section 6).
 - **Phase order:** the pilot dress now comes before the vision stages; milestone 1 is split into 1a and 1b; the engine refactor runs beside 1a (review; section 10).
@@ -142,7 +143,7 @@ The Python side gets one entry point, `dressgen.api`, that takes and returns JSO
 ### 4.6 Data model of a design project
 
 - **project:** id, title, schema version, created and modified times, freedom level (strict, guided, open, as in the atelier brief).
-- **wearer:** label (no child's name in shared files), age group, measurements in cm, each with its source (chart, tape, scan, estimate) and date. Scan values never overwrite tape values.
+- **wearer:** label (no child's name in shared files), age group, and a saved measurement profile: every measurement in cm with its source (tape, scan, size-table suggestion, or estimate), its status (confirmed or suggested), and the date. Scan values never overwrite tape values. A project can hold several wearers; a wearer profile can be reused across projects (section 5.5).
 - **equipment:** sewing machine (straight and zigzag), overlocker (3 or 4 thread), coverstitch, hand only. It sets which seam types the app offers (section 5.3).
 - **fabrics:** per role (main, contrast, lining, interfacing): fibre, weight, width in cm, nap or one-way print, pre-wash shrinkage in % (measured or default).
 - **inspiration[]:** id, kind (photo, sketch, swatch, text), image blob reference, the user's note, and regions[].
@@ -208,6 +209,18 @@ When a seam type changes, the engine recomputes the cutting outline, the seam le
 | Stitching | 3 mm off the sewing line | inferred |
 
 Example (computed from the proposed values): two side seams cross the chest; each seam moves both pieces, so the girth changes by twice the stitching error per seam. With 3 mm per seam the worst case is ±12 mm and the root-sum-square is ±8.5 mm. That is small against 80 to 100 mm of chest ease, but large against a neck opening that must clear the head by 50 mm, so the head check uses the worst case.
+
+### 5.5 Body measurements are user inputs
+
+Decision (owner, 30 December 2026): head, neck, upper arm, chest, waist, leg lengths, wrist, and every other body measurement are entered by the user. None is hard-coded for a wearer.
+
+- **Engine today (verified, `dressgen/sizes.py` at 937d298):** custom drafting requires height, chest, waist, hip, back waist length, arm length, shoulder length, and waist to floor. Neck, upper arm, wrist, and head are optional; when they are missing, the engine estimates them from chest or height and adds a warning. Range checks (`RANGES`) and consistency checks (waist against chest, hip against waist, back waist against height) already exist.
+- **Fields:** height, chest, waist, hip, back waist length (C7 to waist), shoulder length, arm length, upper arm, wrist, neck, head, waist to floor, and the finished skirt length; later, for separates and adults, inside leg, waist to knee, crotch depth, and bust measurements. The form shows only the fields the current garment needs, and lists any field that a later step will need.
+- **How to measure:** each field has a short instruction (the engine's text today) and a figure that shows where the tape goes, drawn for the app.
+- **Suggestions:** a value from a size table, or an engine estimate, appears greyed with its source and needs one action from the user to confirm or replace it. The app drafts with suggested values for a preview, but every pattern view, sheet, and projector session shows a "measurement not confirmed" flag until all the values that the garment uses are confirmed.
+- **Checks:** range checks and consistency checks run as the user types; a value outside the range gives a warning, not a block. A value that differs by more than a set step from the last saved value of the same wearer asks for a second look (growth is expected; a typing error is more likely, inferred).
+- **Profiles:** measurements are saved per wearer, with the date, so a later project for the same child starts from the last values and shows how old they are.
+- **Engine change (part of E1):** the engine reports, for every draft, which values it used and whether each was given or estimated, so the app never draws a pattern from an estimate without saying so.
 
 ## 6. Assembly instructions with figures
 
@@ -300,7 +313,7 @@ Each phase ends with a PR, tests, and a short demo note. Engine changes are made
 |---|---|---|
 | 0. Plan | Revision 1 (merged) and this revision 2 | review |
 | 1a. Studio core | React scaffold, engine submodule, D1 to D4 patterns migrated, `PyodideEngine`, measurement form, A4 tiles, large-format sheets laid out by the user, projector with several pieces, display of the sewing outputs the engine already has | section 10.1 |
-| E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
+| E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; a report of the measurement values used and their source; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
 | 1b. Studio inspiration | Inspiration board, manual marker, palettes, `brief.md` export and import, project file export and import | section 10.2 |
 | 2. Component library: children's dresses | Spec format, components, seam checks, assembly steps with figures, tolerance stack-up, equipment-based seam types; component picker and live flat in the app; D1 to D4 as specs | regression rule (section 8.3); assembly checks (section 6) |
 | 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; review findings become issues; a note on whether vision would have helped |
@@ -320,7 +333,7 @@ Tasks:
 2. Scaffold React, TypeScript, and Vite; ESLint, Prettier, Vitest, Playwright; i18next with `en.json`; GitHub Actions for tests; the `_headers` file for Cloudflare Pages; a note in README.md with the build settings for the owner's Git connection.
 3. Port the atelier web app into `src/pattern/` and `src/output/` as React components: piece views (SVG), downloads, projector, calibration, and the geometry tests.
 4. Write `PyodideEngine` as a Comlink worker singleton; self-host Pyodide, numpy, and shapely; chart sizes stay precomputed JSON.
-5. Build the measurement form from the atelier's measurement list, with how-to-measure text, range checks, and the source of each value.
+5. Build the measurement form and wearer profiles (section 5.5): user inputs for every field the garment needs, how-to-measure text and figure, size-table values as suggestions only, range and consistency checks, the "measurement not confirmed" flag, and saved profiles per wearer.
 6. Show the sewing outputs that exist: seam allowances, notches, grainline, fold lines, cut text, ease values, and fabric requirement; show the engine's construction text for D1 to D4.
 7. Build A4 tiled output (pieces chosen by the user) and large-format output (sheet size, proposed nesting that the user can rearrange, split or tiling for oversize pieces, cutting dimensions for long rectangles), both with test squares.
 8. Extend the projector to show several selected pieces at once, with the cutting workflow of section 7.3 (tick off, single-piece mode, opened fold pieces, fade, resume), and add the guided 100 mm grid test.
@@ -360,9 +373,9 @@ Decision (owner, 29 December 2026): MIT for code and CC BY 4.0 for patterns, cha
 
 ## 13. Open questions
 
-1. **Pilot wearer:** which child, and a tape-measured set (head, neck, upper arm, and wrist are still estimates) before the pilot toile.
+None for this revision.
 
-Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5). The pilot user has an overlocker (section 5.3). Large prints go to print houses at about A0, with sheets laid out by the user (section 7.2).
+Answered on 30 December 2026: hosting is Cloudflare Pages; the owner created the account and connects the repository when milestone 1a has a build (section 4.5). The pilot user has an overlocker (section 5.3). Large prints go to print houses at about A0, with sheets laid out by the user (section 7.2). All body measurements are user inputs, with size-table values only as suggestions (section 5.5).
 
 Deferred until after the pilot (from revision 1): extra components for the first set, detector training on your laptop GPU, Claude in the app, syncing projects to the NAS, and Fashionpedia image rights.
 

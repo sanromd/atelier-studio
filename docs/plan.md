@@ -347,7 +347,7 @@ Engine tasks (folk-dress-atelier, first):
 5. Assembly steps (section 6) ordered by phase, with pieces, joined edges, notches, seam type, and a figure flag; assembly checks.
 6. Seam types from the equipment, with the allowance of the chosen type on both joined edges.
 7. A generic front flat from the pieces, for the live view.
-8. D1 to D4 rewritten as specs; regression rule 8.3 items 2 and 3 in the tests (pairwise sample, size grid 104 to 140 cm in 6 cm steps plus 110, 122, and 152).
+8. D1 to D4 rewritten as specs; regression rule 8.3 items 2 and 3 in the tests (pairwise sample, size grid 104 to 140 cm in 6 cm steps plus 152 cm).
 
 App tasks (atelier-studio):
 

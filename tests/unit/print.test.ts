@@ -67,7 +67,7 @@ describe("print layout at 1:1", () => {
   it("finds the long rectangles of D1 and D3 at 152", () => {
     const sash = byCode.get("D1-S")!;
     expect(isRectangle(sash)).toBe(true);
-    expect(boxW(sash.bounds)).toBeCloseTo(140.0, 1);
+    expect(boxW(sash.bounds)).toBeCloseTo(138.0, 1);
     expect(boxH(sash.bounds)).toBeCloseTo(33.3, 1);
     const g = plan(d.pieces, ...ISO_PAGES.A0).geometry;
     const tooBig = d.pieces.filter((p) => fitRotation(p, g) === null).map((p) => p.code);
@@ -275,5 +275,22 @@ describe.skipIf(!hasPoppler)("PDF output (rendered with poppler)", () => {
       const right = edge(Math.round((sx + 10) * 100));
       expect(Math.abs(right - left - 1000)).toBeLessThanOrEqual(2); // 100 mm within 0.2 mm at 0.1 mm per pixel
     }
+  });
+});
+
+describe("marks on a piece", () => {
+  it("draw each buttonhole at its drafted length and each embroidered dot at its diameter", () => {
+    const d = chartDraft("D4", "110");
+    const front = d.pieces.find((p) => p.code === "D4-G-1")!;
+    const dot = front.marks.find((m) => m.kind === "dot")!;
+    const circles = pieceShapes(front, { lines: [front.code] }).filter((s) => s.type === "circle");
+    expect(circles.some((s) => s.type === "circle" && Math.abs(s.r - dot.diameter! / 2) < 1e-9)).toBe(true);
+    const band = d.pieces.find((p) => p.code === "D4-C")!;
+    const hole = band.marks.find((m) => m.kind === "buttonhole")!;
+    const lines = pieceShapes(band, { lines: [band.code] }).filter(
+      (s) => s.type === "path" && s.pts.length === 2 && s.pts[0][1] === hole.y && s.pts[1][1] === hole.y,
+    );
+    const widths = lines.map((s) => (s.type === "path" ? Math.abs(s.pts[1][0] - s.pts[0][0]) : 0));
+    expect(widths.some((w) => Math.abs(w - hole.length!) < 1e-9)).toBe(true);
   });
 });

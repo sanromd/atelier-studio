@@ -230,7 +230,7 @@ One print output serves home printers, plotters, and print houses: the user pick
 - **On every page:** the page number (for example 2 of 9), the design title and size, the legend, and the label of each piece on it.
 - **Long rectangles:** a sash, waistband, or ruffle strip can be given as cutting dimensions only, with no paper piece, instead of being tiled.
 - **Output:** one PDF per print job (one page per sheet or tile, at true size) and SVG; the app tells the user to print at 100 % (actual size) and to measure the test square.
-- **Today's D1 to D4:** at size 152, every piece fits one A0 sheet except two long rectangles: the D1 sash (140.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the chart JSON, cutting outlines with a 1 cm margin per side). Both suit cutting dimensions.
+- **Today's D1 to D4:** at size 152, every piece fits one A0 sheet except two long rectangles: the D1 sash (138.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the cutting outlines in the chart JSON). Both suit cutting dimensions.
 
 ### 7.2 Projector
 

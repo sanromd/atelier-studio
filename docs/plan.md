@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestones 1a and 1b and engine work E1 are built; the app reads the engine through `dressgen.api`. Phase 2 (section 10.3) is in review.
+Status: approved by the owner, 30 December 2026. Milestones 1a and 1b, engine work E1, and phase 2 (section 10.3) are built; the app reads the engine through `dressgen.api`. Phase 3, the pilot, is being prepared: the pilot guide, the seam allowances to confirm, and the feedback form are in [pilot.md](pilot.md).
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -157,18 +157,21 @@ Each piece in a `Draft` carries:
 
 ### 5.3 Seam and finish types
 
-The user's equipment decides which seam types the app offers; each type sets a default seam allowance and a finish. The pilot user has an overlocker, so overlocked finishes are available in the pilot. The defaults below are the engine's current values or common home-sewing practice (recalled, medium); the pilot user confirms them before the pilot toile.
+The user's equipment decides which seam types the app offers; each type sets a default seam allowance and a finish. The pilot user has an overlocker, so overlocked finishes are available in the pilot. The values below are the engine's defaults and minimums (folk-dress-atelier `dressgen/sewing.py`, `DEFAULT_SA` and `SEAM_TYPES`; verified, read in the code), which are recalled home-sewing practice (medium confidence). A component can give one edge its own allowance, for example 1.5 cm on growth seams. The pilot user confirms the table before the pilot toile ([pilot.md](pilot.md), section 8).
 
-| Seam type | Equipment | Default allowance | Use |
-|---|---|---|---|
-| Plain seam, pressed open, edges overlocked | overlocker | 1.0 cm (1.5 cm on growth seams) | Skirts, side seams |
-| Plain seam, edges zigzagged or pinked | machine only | 1.0 cm | As above without an overlocker |
-| French seam | machine | 1.0 cm (0.5 + 0.5) | Lawn, voile, linen blouses |
-| Flat-felled seam | machine | 1.5 cm | Strong seams on linen and cotton |
-| Overlocked (4-thread) construction seam | overlocker | 0.6 cm | Knits and quick seams (not for growth seams) |
-| Bias-bound edge | machine | 0.6 cm, or none when the binding replaces the allowance | Necklines, armholes |
-| Faced or lined (bagged) edge | machine | 0.6 cm | Gorset, huipil |
-| Hem: double-fold, rolled, or faced | machine or hand | 1 to 4 cm, by fabric and growth | All hems |
+| Seam type | Equipment | Default allowance (cm) | Minimum (cm) | Use |
+|---|---|---|---|---|
+| Plain seam, edges overlocked | overlocker (else zigzag, else hand) | 1.0 | 0.6 | Skirt seams, armholes |
+| Plain seam, pressed open, edges overlocked | overlocker (else pinked or zigzagged) | 1.5 | 1.0 | Seams with an opening or growth room |
+| French seam | machine | 1.0 | 1.0 | Lawn, voile, linen blouses |
+| Flat-felled seam | machine | 1.5 | 1.5 | Strong seams on linen and cotton |
+| Gathered seam, overlocked | overlocker (else zigzag) | 1.0 | 1.0 | Skirt to bodice, frills, tiers |
+| Enclosed in a waistband or band | machine | 1.0 | 0.6 | Waist edges under a band |
+| Plain seam inside a lining | machine | 1.0 | 0.6 | Gorset, inset band |
+| Bias-bound edge | machine | 0.6 | 0.6 | Necklines, armholes |
+| Faced or lined (bagged) edge | machine | 0.6 | 0.6 | Gorset, huipil, collars |
+| Edge turned under and topstitched | machine | 1.0 | 0.6 | Bands |
+| Hem: double fold, rolled, catch-stitched, or lined | machine or hand | 2.0, 1.0, 4.0, or 2.5 | 1.0, 1.0, 2.0, or 1.0 | All hems |
 
 When a seam type changes, the engine recomputes the cutting outline, the seam lengths, the fabric requirement, and the assembly steps.
 

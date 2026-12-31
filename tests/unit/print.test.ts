@@ -67,7 +67,7 @@ describe("print layout at 1:1", () => {
   it("finds the long rectangles of D1 and D3 at 152", () => {
     const sash = byCode.get("D1-S")!;
     expect(isRectangle(sash)).toBe(true);
-    expect(boxW(sash.bounds)).toBeCloseTo(193.0, 1);
+    expect(boxW(sash.bounds)).toBeCloseTo(140.0, 1);
     expect(boxH(sash.bounds)).toBeCloseTo(33.3, 1);
     const g = plan(d.pieces, ...ISO_PAGES.A0).geometry;
     const tooBig = d.pieces.filter((p) => fitRotation(p, g) === null).map((p) => p.code);

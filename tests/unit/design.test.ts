@@ -49,7 +49,9 @@ describe("spec editing", () => {
     expect(skirt).toEqual({ slot: "skirt", type: "circle", params: { fraction: 0.5 } });
     s = setComponent(s, "A", "collar", "");
     expect(s.garments[0].components.some((c) => c.slot === "collar")).toBe(false);
-    const ratio = cat.components.find((c) => c.slot === "skirt" && c.type === "gathered")!.params[0];
+    const ratio = cat.components
+      .find((c) => c.slot === "skirt" && c.type === "gathered")!
+      .params.find((x) => x.key === "ratio")!;
     expect(clampParam(ratio, 9)).toBe(ratio.max);
     expect(setFabric(s, "A", "linen").fabrics).toEqual([["linen", "dress"]]);
   });

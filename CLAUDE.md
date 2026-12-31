@@ -2,7 +2,7 @@
 
 - Read NOTES.md first (handoff state), then docs/plan.md.
 - Keep only current, correct values and decisions in files, docs, comments, test data, and PR descriptions. Remove a superseded value, a fixed fault, or an old decision when it changes; do not log history or keep a journal. Git history keeps the past.
-- Fix every fault that the seamstress-consultant skill, the design-critic agent, or any review finds; do not leave it as a flagged note. Ask the client only about a client item or a choice between designs.
+- Fix every fault that the seamstress-consultant agent, the design-critic agent, or any review finds; do not leave it as a flagged note. Ask the client only about a client item or a choice between designs.
 - Keep no lessons-learned notebook or other working notes about Claude's process in this repository.
 - This repository is the app (React, TypeScript, Vite). The pattern engine, skills, and agents live in folk-dress-atelier, used as the `engine/` git submodule once phase 1 starts. Change the engine in that repository (branch and PR there), then move the submodule pointer here. Do not edit files inside `engine/` from this repository.
 - Do not build beyond the approved plan. A change of architecture, phase order, or scope goes into docs/plan.md for the owner's review first.
@@ -17,3 +17,5 @@
 - Child safety (engine rules apply in the app): EN 14682 (no neck cords under 7), no small hard parts at size 110, ribbons <= 35 cm, hem clearance >= 15 cm. The app never hides a safety flag.
 - Every estimate from a model (region, element type, parameter, scan measurement) is a proposal until the user confirms it. Never overwrite a tape measurement with an estimate.
 - Do not put a child's name or photo in the repository; it is public.
+- Done means: `npm run lint`, `npm test`, and `npm run build` (it also type-checks; it needs the Pyodide wheels, so where they cannot download it runs only in CI) pass, CI with the end-to-end tests is green, and the code-reviewer agent (not the session that wrote the change) reviewed the change and you fixed what it found. Pattern changes happen in folk-dress-atelier, where its seamstress-consultant agent reviews them.
+- Higgsfield generation spends paid credits: run the matching `estimate_*_cost` tool, show the owner the credit cost, and generate only after the owner's yes. `.claude/settings.json` asks before each Higgsfield call and denies edits to `engine/`, .github/workflows/, and .claude/settings*.json.

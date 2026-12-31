@@ -86,7 +86,9 @@ function Editor({ meta, cat, spec }: { meta: EngineMeta; cat: ApiComponents; spe
   const update = useProjects((s) => s.update);
   const { size, wearers, setDesign } = useStudio();
   // the pattern, print, and projector views show the design being edited, not an example
-  useEffect(() => setDesign("project"), [setDesign]);
+  useEffect(() => {
+    setDesign("project");
+  }, [setDesign]);
   const [code, setCode] = useState(spec.garments[0]?.code ?? "");
   const g = spec.garments.find((x) => x.code === code) ?? spec.garments[0];
   const issues = useMemo(() => problems(spec, cat), [spec, cat]);

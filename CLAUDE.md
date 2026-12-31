@@ -17,3 +17,5 @@
 - Child safety (engine rules apply in the app): EN 14682 (no neck cords under 7), no small hard parts at size 110, ribbons <= 35 cm, hem clearance >= 15 cm. The app never hides a safety flag.
 - Every estimate from a model (region, element type, parameter, scan measurement) is a proposal until the user confirms it. Never overwrite a tape measurement with an estimate.
 - Do not put a child's name or photo in the repository; it is public.
+- Done means: `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` pass, CI (with the end-to-end tests) is green, and the code-reviewer agent (not the session that wrote the change) reviewed it and you fixed what it found. The seamstress-consultant agent in folk-dress-atelier reviews pattern changes.
+- Higgsfield generation spends paid credits: run Higgsfield's estimate tool, show the owner the credit cost, and generate only after the owner's yes. `.claude/settings.json` asks before each Higgsfield call and denies edits to `engine/`, .github/workflows/, and .claude/settings*.json.

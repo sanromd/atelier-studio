@@ -50,7 +50,9 @@ function ItemNode(props: {
       x={it.x}
       y={it.y}
       draggable
-      ref={(n) => register(it.id, n)}
+      ref={(n) => {
+        register(it.id, n);
+      }}
       onMouseDown={onSelect}
       onTap={onSelect}
       onDragEnd={(e) => onChange({ x: Math.round(e.target.x()), y: Math.round(e.target.y()) })}
@@ -335,7 +337,10 @@ export default function BoardView() {
                     selected={it.id === sel}
                     onSelect={() => setSel(it.id)}
                     onChange={(patch) => s.updateItem(it.id, patch)}
-                    register={(id, n) => (n ? nodes.current.set(id, n) : nodes.current.delete(id))}
+                    register={(id, n) => {
+                      if (n) nodes.current.set(id, n);
+                      else nodes.current.delete(id);
+                    }}
                   />
                 ))}
                 <Transformer

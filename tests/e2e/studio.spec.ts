@@ -95,10 +95,9 @@ test("projector: measured area, three pieces at once, and sections", async ({ pa
 });
 
 test("design: a dress from components, with its flat, checks, and assembly figures", async ({ page }) => {
-  // an uncaught error in the page unmounts the app: report it with the failure
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // an uncaught error in the page unmounts the app: none may occur, and each is reported with a failure
+  const pageErrors: string[] = [];
+  page.on("pageerror", (e) => pageErrors.push(e.stack ?? e.message));
   await page.goto("/");
   await page.getByTestId("nav-design").click();
   await page.getByTestId("new-project").click();
@@ -118,7 +117,7 @@ test("design: a dress from components, with its flat, checks, and assembly figur
   await expect(page.getByTestId("design"))
     .toHaveValue("project")
     .catch((e: Error) => {
-      throw new Error(`${e.message}\nPage errors:\n${errors.join("\n")}`);
+      throw new Error(`${e.message}\nPage errors:\n${pageErrors.join("\n")}`, { cause: e });
     });
   await expect(page.getByTestId("piece-P1-A-1")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("assembly-checks")).toBeVisible();
@@ -128,4 +127,5 @@ test("design: a dress from components, with its flat, checks, and assembly figur
   await page.getByTestId("nav-design").click();
   await expect(page.getByTestId("slot-A-skirt")).toHaveValue("circle");
   await expect(page.getByTestId("slot-A-neckline")).toHaveValue("boat");
+  expect(pageErrors).toEqual([]);
 });

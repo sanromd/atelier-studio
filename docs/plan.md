@@ -24,7 +24,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 
 | Item | Engine | Gap for the app |
 |---|---|---|
-| Seam allowance | Per edge (`Edge.sa`, cm); cutting outline offset with mitred corners. Values: 1.0 cm general, 1.5 cm on side and centre-back seams (growth), 0.6 cm on necklines and armholes, hems 1 to 4 cm. | The allowance stays as drafted; a flag shows when it is below the minimum of the edge's seam type. |
+| Seam allowance | Per edge (`Edge.sa`, cm); cutting outline offset with mitred corners. Values: 1.0 cm general and on armholes, 1.5 cm on side and centre-back seams (growth), 0.6 cm on bound necklines, hems 1 to 4 cm. | The allowance stays as drafted; a flag shows when it is below the minimum of the edge's seam type. |
 | Seam types | Per edge from the user's equipment (`dressgen/sewing.py`), with fallbacks (overlocker, then zigzag, then hand). | None. |
 | Notches | Per edge as arc-length positions, grouped into single, double, and triple notches, each paired with its mate on the other piece across a 1:1 join. | None. |
 | Grainline | Per piece, two points; the cut record says bias. | None. |
@@ -270,7 +270,7 @@ First set, children's dresses (inferred list, for the pilot user to extend):
 
 ### 8.2 Seam checks
 
-Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sleeve cap against armhole with cap ease within a range per sleeve type; skirt waist after gathers against bodice waist; head circumference through the neckline plus closure opening, with the tolerance stack-up (section 5.4); hem clearance and ribbon length (existing checks).
+Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sleeve cap against armhole with cap ease within a range per sleeve type; skirt waist after gathers against bodice waist; a separate skirt against its waistband (gathers at least 1.3 : 1, other skirts within the waist tolerance); head circumference through the neckline plus closure opening, and through a cut neck opening such as the huipil's, with the tolerance stack-up (section 5.4); hem clearance and ribbon length (existing checks). The engine's docs/api.md lists every check with its code.
 
 ### 8.3 Regression rule
 

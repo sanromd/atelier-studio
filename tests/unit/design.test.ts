@@ -122,6 +122,43 @@ describe("assembly figures", () => {
     expect(f.pieces[0].notches.length).toBeGreaterThan(0);
     expect(f.pieces[1].notches.length).toBeGreaterThan(0);
   });
+
+  it("draw every piece of a seam that joins three pieces, each against the piece it is sewn to", () => {
+    const f = stepFigure(
+      d.assembly.find((x) => x.id === "A.collar_place")!,
+      pieces,
+    )!;
+    expect(f.pieces.map((p) => p.code).sort()).toEqual(["D4-A-1", "D4-A-2", "D4-A-6"]);
+    for (const p of f.pieces) expect(p.joined.length, p.code).toBeGreaterThan(0);
+    const collar = f.pieces.find((p) => p.code === "D4-A-6")!;
+    expect(collar.joined).toHaveLength(1); // the collar's neck edge, drawn once
+  });
+
+  it("draw joins that are not linked to each other as separate groups, without overlap", () => {
+    for (const id of ["G.vest_princess", "A.side_and_sleeve"]) {
+      const f = stepFigure(
+        d.assembly.find((x) => x.id === id)!,
+        pieces,
+      )!;
+      const codes = new Set(d.assembly.find((x) => x.id === id)!.joins.flatMap((j) => [j.a.piece, j.b.piece]));
+      expect(new Set(f.pieces.map((p) => p.code)), id).toEqual(codes);
+      for (const a of f.pieces)
+        for (const b of f.pieces)
+          if (a !== b)
+            expect(
+              b.outline.some((p) => insidePoly(a.outline, p)),
+              `${id} ${a.code} ${b.code}`,
+            ).toBe(false);
+    }
+  });
+
+  it("highlight both edges of a seam that joins a piece to itself", () => {
+    const f = stepFigure(
+      d.assembly.find((x) => x.id === "A.side_and_sleeve")!,
+      pieces,
+    )!;
+    expect(f.pieces.find((p) => p.code === "D4-A-3")!.joined).toHaveLength(2);
+  });
 });
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);

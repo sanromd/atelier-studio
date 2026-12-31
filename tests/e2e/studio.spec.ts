@@ -110,7 +110,8 @@ test("design: a dress from components, with its flat, checks, and assembly figur
   await expect(page.getByTestId("spec-problems")).toHaveCount(0);
   await expect(page.getByTestId("seam-checks")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("nav-pattern").click();
-  await page.getByTestId("design").selectOption("project");
+  // editing a design selects it for the pattern, print, and projector views
+  await expect(page.getByTestId("design")).toHaveValue("project");
   await expect(page.getByTestId("piece-P1-A-1")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("assembly-checks")).toBeVisible();
   await expect(page.locator("svg.stepfig").first()).toBeVisible();

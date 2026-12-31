@@ -172,6 +172,37 @@ describe("assembly figures", () => {
     }
   });
 
+  it("draw two pieces sewn to one longer edge without overlap", () => {
+    for (const size of ["110", "152"]) {
+      const dd = chartDraft("D4", size);
+      const pp = new Map(dd.pieces.map((p) => [p.code, p]));
+      const f = stepFigure(
+        dd.assembly.find((x) => x.id === "A.collar_place")!,
+        pp,
+      )!;
+      const fr = f.pieces.find((p) => p.code === "D4-A-1")!;
+      const bk = f.pieces.find((p) => p.code === "D4-A-2")!;
+      expect(
+        bk.outline.some((p) => insidePoly(fr.outline, p)),
+        size,
+      ).toBe(false);
+      expect(fr.joined.length * bk.joined.length, size).toBeGreaterThan(0);
+    }
+  });
+
+  it("start a later group to the right of the earlier ones, and draw a piece whose join cannot be drawn", () => {
+    const s = d.assembly.find((x) => x.id === "G.vest_princess")!;
+    const f = stepFigure(s, pieces)!;
+    const right = (c: string) => Math.max(...f.pieces.find((p) => p.code === c)!.outline.map((p) => p[0]));
+    const left = (c: string) => Math.min(...f.pieces.find((p) => p.code === c)!.outline.map((p) => p[0]));
+    const [g1, g2] = [s.joins[0], s.joins[1]].map((j) => [j.a.piece, j.b.piece]);
+    expect(Math.min(...g2.map(left))).toBeGreaterThanOrEqual(Math.max(...g1.map(right)) + 3 - 1e-6);
+    // a join that names an edge the piece does not have: both pieces are still drawn
+    const broken = { ...s, joins: [s.joins[0], { ...s.joins[1], a: { ...s.joins[1].a, edge: "no_such_edge" } }] };
+    const fb = stepFigure(broken, pieces)!;
+    expect(new Set(fb.pieces.map((p) => p.code))).toEqual(new Set([...g1, ...g2]));
+  });
+
   it("highlight both edges of a seam that joins a piece to itself", () => {
     const f = stepFigure(
       d.assembly.find((x) => x.id === "A.side_and_sleeve")!,

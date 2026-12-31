@@ -98,7 +98,8 @@ function overlaps(a: Pt[], b: Pt[]): boolean {
 }
 
 function edgeOf(p: Piece, name: string): Pt[] | null {
-  return p.edges.find((e) => e.name === name)?.pts ?? null;
+  const pts = p.edges.find((e) => e.name === name)?.pts;
+  return pts && pts.length >= 2 ? pts : null;
 }
 
 function notchMarks(p: Piece, ids: Set<string>): [number, number, number, number][] {
@@ -137,8 +138,13 @@ export function stepFigure(step: Step, pieces: Map<string, Piece>): Figure | nul
     [A.code, { f: (p) => p, tone: "right", outline: A.outline }],
   ]);
   const failed = new Set<number>();
-  const minX = (codes: string[]) => Math.min(...codes.flatMap((c) => placed.get(c)!.outline.map((p) => p[0])));
-  const maxX = (codes: string[]) => Math.max(...codes.flatMap((c) => placed.get(c)!.outline.map((p) => p[0])));
+  // parts of each joined edge (as fractions of its length) that a drawn piece already covers
+  const taken = new Map<string, [number, number][]>();
+  const take = (code: string, edge: string, t: [number, number]) =>
+    taken.set(`${code} ${edge}`, [...(taken.get(`${code} ${edge}`) ?? []), t]);
+  const xs = (codes: string[]) => codes.flatMap((c) => placed.get(c)!.outline.map((p) => p[0]));
+  const minX = (codes: string[]) => (xs(codes).length ? Math.min(...xs(codes)) : 0);
+  const maxX = (codes: string[]) => (xs(codes).length ? Math.max(...xs(codes)) : 0);
   let group: string[] = [A.code];
   let groupStart = -Infinity;
   // Place the other pieces, one join at a time, against the drawn piece that each is sewn to. When no join links a
@@ -168,14 +174,17 @@ export function stepFigure(step: Step, pieces: Map<string, Piece>): Figure | nul
               eQ,
               notchMarks(Q, jids),
               on.sa + add.sa + GAP,
-              [...placed.values()].map((x) => x.outline),
+              group.map((c) => placed.get(c)!.outline),
+              taken.get(`${P.code} ${on.edge}`) ?? [],
             )
           : null;
       if (!at) {
         failed.add(i);
         return;
       }
-      placed.set(Q.code, { ...at, outline: Q.outline.map(at.f) });
+      placed.set(Q.code, { f: at.f, tone: at.tone, outline: Q.outline.map(at.f) });
+      take(P.code, on.edge, at.tP);
+      take(Q.code, add.edge, at.tQ);
       group.push(Q.code);
       grew = true;
     });
@@ -249,46 +258,66 @@ function placeAgainst(
   notchQ: [number, number, number, number][],
   gap: number,
   drawn: Pt[][],
-): { f: Affine; tone: Tone } | null {
+  taken: [number, number][],
+): { f: Affine; tone: Tone; tP: [number, number]; tQ: [number, number] } | null {
   const cQ = centroid(Q.sewing);
-  // When Q's edge is much shorter than P's (a front neckline against a collar that runs to the back), Q's edge is
-  // sewn to one end of P's edge: try the start, the middle, and the end of P's edge.
+  // When one edge is much shorter than the other (a front neckline against a collar that runs to the back), it is
+  // sewn to one part of the longer edge: try the start, the middle, and the end of the longer edge. A part that
+  // another piece of this step already covers costs more, so front and back go to different ends.
   const lP = polyLength(eP);
   const lQ = polyLength(eQ);
-  const parts: Pt[][] =
+  const sub3 = (e: Pt[], r: number): { pts: Pt[]; t: [number, number] }[] =>
+    [0, 0.5, 1].map((w) => {
+      const t0 = w * (1 - r);
+      return { pts: Array.from({ length: 21 }, (_, i) => along(e, t0 + (r * i) / 20)), t: [t0, t0 + r] };
+    });
+  const whole = (e: Pt[]) => [{ pts: e, t: [0, 1] as [number, number] }];
+  const pairs =
     lQ < 0.8 * lP
-      ? [0, 0.5, 1].map((w) => {
-          const t0 = (w * (lP - lQ)) / lP;
-          return Array.from({ length: 21 }, (_, i) => along(eP, t0 + ((lQ / lP) * i) / 20));
-        })
-      : [eP];
-  let best: { f: Affine; tone: Tone; cost: number; a0: Pt; a1: Pt; b0: Pt; b1: Pt; side: number } | null = null;
-  for (const part of parts) {
-    const a0 = part[0];
-    const a1 = part[part.length - 1];
+      ? sub3(eP, lQ / lP).map((p) => ({ p, q: whole(eQ)[0] }))
+      : lP < 0.8 * lQ
+        ? sub3(eQ, lP / lQ).map((q) => ({ p: whole(eP)[0], q }))
+        : [{ p: whole(eP)[0], q: whole(eQ)[0] }];
+  const busy = (t: [number, number]) =>
+    taken.reduce((x, [u0, u1]) => x + Math.max(0, Math.min(t[1], u1) - Math.max(t[0], u0)), 0);
+  let best: {
+    f: Affine;
+    make: (shift: number) => Affine;
+    tone: Tone;
+    cost: number;
+    side: number;
+    tP: [number, number];
+    tQ: [number, number];
+  } | null = null;
+  for (const { p, q } of pairs) {
+    const a0 = p.pts[0];
+    const a1 = p.pts[p.pts.length - 1];
     const side = sideOf(a0, a1, cP);
     for (const rev of [false, true])
       for (const mirror of [true, false]) {
-        const [b0, b1] = rev ? [eQ[eQ.length - 1], eQ[0]] : [eQ[0], eQ[eQ.length - 1]];
-        const f = placeOn(a0, a1, b0, b1, mirror, -side * gap);
+        const [b0, b1] = rev ? [q.pts[q.pts.length - 1], q.pts[0]] : [q.pts[0], q.pts[q.pts.length - 1]];
+        const make = (shift: number) => placeOn(a0, a1, b0, b1, mirror, shift);
+        const f = make(-side * gap);
         if (sideOf(a0, a1, f(cQ)) === side) continue;
-        let cost = 0;
-        for (let i = 0; i <= 10; i++) cost += len(sub(along(part, i / 10), f(along(eQ, rev ? 1 - i / 10 : i / 10))));
+        let cost = 1000 * busy(p.t);
+        for (let i = 0; i <= 10; i++)
+          cost += len(sub(along(p.pts, i / 10), f(along(q.pts, rev ? 1 - i / 10 : i / 10))));
         for (const m of notchP)
           if (notchQ.length) cost += 4 * Math.min(...notchQ.map((n) => len(sub([m[0], m[1]], f([n[0], n[1]])))));
         if (!best || cost < best.cost - 1e-9)
-          best = { f, tone: mirror ? "wrong" : "right", cost, a0, a1, b0, b1, side };
+          best = { f, make, tone: mirror ? "wrong" : "right", cost, side, tP: p.t, tQ: q.t };
       }
   }
   if (!best) return null;
   let f = best.f;
   const hits = (g: Affine) => {
-    const q = Q.outline.map(g);
-    return drawn.some((o) => overlaps(o, q));
+    const o = Q.outline.map(g);
+    return drawn.some((d) => overlaps(d, o));
   };
-  for (let shift = gap + 1; shift <= gap + 40 && hits(f); shift += 1)
-    f = placeOn(best.a0, best.a1, best.b0, best.b1, best.tone === "wrong", -best.side * shift);
-  return { f, tone: best.tone };
+  for (let shift = gap + 1; shift <= gap + 40 && hits(f); shift += 1) f = best.make(-best.side * shift);
+  // a piece that still overlaps after 40 cm is drawn in a group of its own
+  if (hits(f)) return null;
+  return { f, tone: best.tone, tP: best.tP, tQ: best.tQ };
 }
 
 /** Arrow 1 cm inside the piece (on side `side` of the edge, as in sideOf) along its edge, from 15 % to 85 %. */

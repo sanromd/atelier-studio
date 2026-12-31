@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import "../../src/i18n";
 import type { Piece, Pt } from "../../src/engine/types";
-import { type Box, area, bounds, clipToBox, placeMap } from "../../src/pattern/geometry";
+import { type Box, area, bounds, circlePoints, clipToBox, placeMap } from "../../src/pattern/geometry";
 import { pieceShapes } from "../../src/pattern/drawing";
 import {
   boxW,
@@ -67,7 +67,7 @@ describe("print layout at 1:1", () => {
   it("finds the long rectangles of D1 and D3 at 152", () => {
     const sash = byCode.get("D1-S")!;
     expect(isRectangle(sash)).toBe(true);
-    expect(boxW(sash.bounds)).toBeCloseTo(140.0, 1);
+    expect(boxW(sash.bounds)).toBeCloseTo(138.0, 1);
     expect(boxH(sash.bounds)).toBeCloseTo(33.3, 1);
     const g = plan(d.pieces, ...ISO_PAGES.A0).geometry;
     const tooBig = d.pieces.filter((p) => fitRotation(p, g) === null).map((p) => p.code);
@@ -275,5 +275,38 @@ describe.skipIf(!hasPoppler)("PDF output (rendered with poppler)", () => {
       const right = edge(Math.round((sx + 10) * 100));
       expect(Math.abs(right - left - 1000)).toBeLessThanOrEqual(2); // 100 mm within 0.2 mm at 0.1 mm per pixel
     }
+  });
+});
+
+describe("marks on a piece", () => {
+  it("draw each buttonhole at its drafted length and each embroidered dot at its diameter", () => {
+    const d = chartDraft("D4", "110");
+    const front = d.pieces.find((p) => p.code === "D4-G-1")!;
+    const dot = front.marks.find((m) => m.kind === "dot")!;
+    const circles = pieceShapes(front, { lines: [front.code] }).filter((s) => s.type === "circle");
+    expect(circles.some((s) => s.type === "circle" && Math.abs(s.r - dot.diameter! / 2) < 1e-9)).toBe(true);
+    const band = d.pieces.find((p) => p.code === "D4-C")!;
+    const hole = band.marks.find((m) => m.kind === "buttonhole")!;
+    const lines = pieceShapes(band, { lines: [band.code] }).filter(
+      (s) => s.type === "path" && s.pts.length === 2 && s.pts[0][1] === hole.y && s.pts[1][1] === hole.y,
+    );
+    const widths = lines.map((s) => (s.type === "path" ? Math.abs(s.pts[1][0] - s.pts[0][0]) : 0));
+    expect(widths.some((w) => Math.abs(w - hole.length!) < 1e-9)).toBe(true);
+    // a bar end at each end of the buttonhole, 0.3 cm long and vertical
+    const bars = pieceShapes(band, { lines: [band.code] }).filter(
+      (s) =>
+        s.type === "path" &&
+        s.pts.length === 2 &&
+        s.pts[0][0] === s.pts[1][0] &&
+        Math.abs(Math.abs(s.pts[0][0] - hole.x) - hole.length! / 2) < 1e-9 &&
+        Math.abs(Math.abs(s.pts[1][1] - s.pts[0][1]) - 0.3) < 1e-9,
+    );
+    expect(bars.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("give a closed circle at the right radius for outputs that draw polylines (projector)", () => {
+    const pts = circlePoints([3, 4], 0.55);
+    expect(pts[0]).toEqual(pts[pts.length - 1].map((v) => Math.round(v * 1e9) / 1e9));
+    for (const p of pts) expect(Math.hypot(p[0] - 3, p[1] - 4)).toBeCloseTo(0.55, 9);
   });
 });

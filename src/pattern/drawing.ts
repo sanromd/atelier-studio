@@ -84,15 +84,27 @@ export function pieceShapes(p: Piece, label: LabelText, opts: { sewing?: boolean
     out.push({ type: "path", kind: "grain", pts: arrowHead(a, b, 0.8) });
   }
   for (const m of p.marks) {
-    if (m.kind === "buttonhole")
+    if (m.kind === "buttonhole") {
+      // horizontal, at its drafted length (12 mm when the engine gives none), with bar ends
+      const h = (m.length ?? 1.2) / 2;
       out.push({
         type: "path",
         kind: "grain",
         pts: [
-          [m.x - 0.6, m.y],
-          [m.x + 0.6, m.y],
+          [m.x - h, m.y],
+          [m.x + h, m.y],
         ],
       });
+      for (const x of [m.x - h, m.x + h])
+        out.push({
+          type: "path",
+          kind: "grain",
+          pts: [
+            [x, m.y - 0.15],
+            [x, m.y + 0.15],
+          ],
+        });
+    } else if (m.kind === "dot") out.push({ type: "circle", kind: "grain", c: [m.x, m.y], r: (m.diameter ?? 1.1) / 2 });
     else out.push({ type: "circle", kind: "grain", c: [m.x, m.y], r: m.kind === "button" ? 0.3 : 0.16 });
   }
   const [x0, , x1] = p.bounds;

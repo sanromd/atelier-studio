@@ -68,7 +68,9 @@ export interface ApiPiece {
   grain_angle: number | null;
   edges: ApiEdge[];
   lines: { style: string; pts: Pt[] }[];
-  marks: { kind: string; x: number; y: number }[];
+  /** button, buttonhole, hook, or dot (a padded embroidered dot); a buttonhole has its length and a dot its
+   *  diameter (cm). */
+  marks: { kind: string; x: number; y: number; length?: number; diameter?: number }[];
   labels: { text: ApiText; x: number; y: number; size: number }[];
 }
 
@@ -218,6 +220,9 @@ export interface ApiDraft {
     reverse: boolean;
     length_a: number;
     length_b: number;
+    /** cm of side a not sewn to side b (frill end allowances), and of side b the seam does not cover. */
+    outside_a: number;
+    outside_b: number;
     diff: number;
   }[];
   ease: {
@@ -346,7 +351,9 @@ export interface Piece {
   edges: Edge[];
   lines: { style: string; pts: Pt[] }[];
   grain: [Pt, Pt] | null;
-  marks: { kind: string; x: number; y: number }[];
+  /** button, buttonhole, hook, or dot (a padded embroidered dot); a buttonhole has its length and a dot its
+   *  diameter (cm). */
+  marks: { kind: string; x: number; y: number; length?: number; diameter?: number }[];
   labels: { text: string; x: number; y: number; size: number }[];
 }
 

@@ -166,3 +166,11 @@ export function reflect(p: Pt, a: Pt, b: Pt): Pt {
 
 export const pathD = (pts: Pt[], close = false): string =>
   "M" + pts.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join("L") + (close ? "Z" : "");
+
+/** Closed polyline round a circle (centre c, radius r, cm), for outputs that draw only polylines. */
+export function circlePoints(c: Pt, r: number, n = 24): Pt[] {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = (2 * Math.PI * i) / n;
+    return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)] as Pt;
+  });
+}

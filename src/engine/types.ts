@@ -220,6 +220,9 @@ export interface ApiDraft {
     reverse: boolean;
     length_a: number;
     length_b: number;
+    /** cm of side a not sewn to side b (frill end allowances), and of side b the seam does not cover. */
+    outside_a: number;
+    outside_b: number;
     diff: number;
   }[];
   ease: {

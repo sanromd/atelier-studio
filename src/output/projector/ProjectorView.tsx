@@ -9,6 +9,7 @@ import {
   type Place,
   bounds,
   centroid,
+  circlePoints,
   placeMap,
   placedBounds,
   polygonsOverlap,
@@ -509,7 +510,8 @@ function Overlay(props: {
             angle,
           });
         } else if (s.type === "circle") {
-          paths.push(line(dense([s.c[0] - s.r, s.c[1]], [s.c[0] + s.r, s.c[1]], 2).map(PT), kindColor[s.kind], lw));
+          // a round mark (button, hook, embroidered dot) at its true size
+          paths.push(line(circlePoints(s.c, s.r).map(PT), kindColor[s.kind], lw));
         } else {
           const color =
             bad.has(i) && s.kind === "cut"

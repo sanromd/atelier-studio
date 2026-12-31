@@ -29,7 +29,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 | Notches | Per edge as arc-length positions, grouped into single, double, and triple notches, each paired with its mate on the other piece across a 1:1 join. | None. |
 | Grainline | Per piece, two points; the cut record says bias. | None. |
 | Fold lines | Per edge (`fold`), plus internal lines of style `fold`. | None. |
-| Other lines and marks | Internal lines `place` (placement), `gather`, `adjust` (lengthen or shorten); marks such as `button`. | No dart lines yet (no darts in D1 to D4). |
+| Other lines and marks | Internal lines `place` (placement), `gather`, `adjust` (lengthen or shorten); marks `button`, `hook`, `buttonhole` (with its length), and `dot` (a padded embroidered dot, with its diameter). | No dart lines yet (no darts in D1 to D4). |
 | Cut counts | Structured cut record: count, mirror, on fold, bias, lining, and interfacing layers, plus the English text as a code. | None. |
 | Piece labels and messages | Codes with parameters; the English table is `data/api/strings_en.json`. | None. |
 | Ease | Ease table per draft (body and finished values); the defaults are `EASE` in `dressgen/garments.py`. | None. |

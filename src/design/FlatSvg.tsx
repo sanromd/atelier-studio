@@ -12,6 +12,7 @@ const LINE: Record<string, { stroke: string; width: number; dash?: string }> = {
   fold: { stroke: "#666", width: 0.6, dash: "2,2" },
   edge: { stroke: "#444", width: 1 },
   button: { stroke: "#333", width: 1 },
+  dot: { stroke: "#333", width: 1 },
   hook: { stroke: "#333", width: 1.4 },
 };
 

@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import "../../src/i18n";
 import type { Piece, Pt } from "../../src/engine/types";
-import { type Box, area, bounds, clipToBox, placeMap } from "../../src/pattern/geometry";
+import { type Box, area, bounds, circlePoints, clipToBox, placeMap } from "../../src/pattern/geometry";
 import { pieceShapes } from "../../src/pattern/drawing";
 import {
   boxW,
@@ -292,5 +292,21 @@ describe("marks on a piece", () => {
     );
     const widths = lines.map((s) => (s.type === "path" ? Math.abs(s.pts[1][0] - s.pts[0][0]) : 0));
     expect(widths.some((w) => Math.abs(w - hole.length!) < 1e-9)).toBe(true);
+    // a bar end at each end of the buttonhole, 0.3 cm long and vertical
+    const bars = pieceShapes(band, { lines: [band.code] }).filter(
+      (s) =>
+        s.type === "path" &&
+        s.pts.length === 2 &&
+        s.pts[0][0] === s.pts[1][0] &&
+        Math.abs(Math.abs(s.pts[0][0] - hole.x) - hole.length! / 2) < 1e-9 &&
+        Math.abs(Math.abs(s.pts[1][1] - s.pts[0][1]) - 0.3) < 1e-9,
+    );
+    expect(bars.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("give a closed circle at the right radius for outputs that draw polylines (projector)", () => {
+    const pts = circlePoints([3, 4], 0.55);
+    expect(pts[0]).toEqual(pts[pts.length - 1].map((v) => Math.round(v * 1e9) / 1e9));
+    for (const p of pts) expect(Math.hypot(p[0] - 3, p[1] - 4)).toBeCloseTo(0.55, 9);
   });
 });

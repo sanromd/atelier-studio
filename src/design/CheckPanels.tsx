@@ -58,6 +58,8 @@ export function SeamChecks({ d }: { d: Draft }) {
 export function Assembly({ d, seamNames }: { d: Draft; seamNames: Record<string, string> }) {
   const { t } = useTranslation();
   const pieces = useMemo(() => new Map(d.pieces.map((p) => [p.code, p])), [d.pieces]);
+  // the figures depend only on the draft: draw them once per draft, not on every render
+  const figures = useMemo(() => new Map(d.assembly.map((s) => [s.id, stepFigure(s, pieces)])), [d.assembly, pieces]);
   const groups: { key: string; title: string; steps: Draft["assembly"] }[] = [];
   let seenGarment = false;
   for (const s of d.assembly) {
@@ -79,7 +81,7 @@ export function Assembly({ d, seamNames }: { d: Draft; seamNames: Record<string,
           <summary>{g.title}</summary>
           <ol className="steps">
             {g.steps.map((s) => {
-              const fig = stepFigure(s, pieces);
+              const fig = figures.get(s.id) ?? null;
               return (
                 <li key={s.id} value={s.n} data-testid={`step-${s.id}`}>
                   <p>{s.text}</p>

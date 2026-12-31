@@ -152,6 +152,26 @@ describe("assembly figures", () => {
     }
   });
 
+  it("lay each further piece with its joined edge beside its partner's edge", () => {
+    for (const id of ["A.shoulders", "A.set_sleeve", "G.vest_princess"]) {
+      const s = d.assembly.find((x) => x.id === id)!;
+      const f = stepFigure(s, pieces)!;
+      const fp = new Map(f.pieces.map((p) => [p.code, p]));
+      for (const j of s.joins) {
+        const ea = fp.get(j.a.piece)!.joined;
+        const eb = fp.get(j.b.piece)!.joined;
+        // the shorter of two joined edges lies within a few cm of the longer one along its whole length
+        const near = (x: Pt[], y: Pt[]) =>
+          [0, 0.25, 0.5, 0.75, 1].every((t) => {
+            const p = along(x, t);
+            return Math.min(...Array.from({ length: 41 }, (_, i) => dist(p, along(y, i / 40)))) < 6;
+          });
+        const beside = ea.some((a) => eb.some((b) => near(a, b) || near(b, a)));
+        expect(beside, `${id} ${j.a.piece} ${j.b.piece}`).toBe(true);
+      }
+    }
+  });
+
   it("highlight both edges of a seam that joins a piece to itself", () => {
     const f = stepFigure(
       d.assembly.find((x) => x.id === "A.side_and_sleeve")!,

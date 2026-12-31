@@ -18,7 +18,7 @@ test("layout fits from 1920 px down to 1280 px wide", async ({ page }) => {
   for (const width of [1920, 1600, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await start(page);
-    for (const v of ["board", "palette", "pattern", "measure", "print", "project"]) {
+    for (const v of ["board", "palette", "design", "pattern", "measure", "print", "project"]) {
       await page.getByTestId(`nav-${v}`).click();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, `${v} at ${width}px`).toBeLessThanOrEqual(0);
@@ -92,4 +92,31 @@ test("projector: measured area, three pieces at once, and sections", async ({ pa
   await expect(page.getByTestId("proj-status")).toContainText("section A1");
   await page.keyboard.press("n");
   await expect(page.getByTestId("proj-status")).toContainText("section A2");
+});
+
+test("design: a dress from components, with its flat, checks, and assembly figures", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("nav-design").click();
+  await page.getByTestId("new-project").click();
+  await page.getByTestId("start-blank").click();
+  // the engine drafts in the Pyodide worker: the first load downloads Pyodide, numpy, and shapely
+  await expect(page.getByTestId("flat")).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByTestId("tolerances")).toBeVisible();
+  await page.getByTestId("slot-A-skirt").selectOption("circle");
+  await page.getByTestId("slot-A-neckline").selectOption("boat");
+  await page.getByTestId("slot-A-collar").selectOption("frill");
+  await expect(page.getByTestId("spec-problems")).toContainText("does not combine with");
+  await page.getByTestId("slot-A-collar").selectOption("none");
+  await expect(page.getByTestId("spec-problems")).toHaveCount(0);
+  await expect(page.getByTestId("seam-checks")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("nav-pattern").click();
+  await page.getByTestId("design").selectOption("project");
+  await expect(page.getByTestId("piece-P1-A-1")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("assembly-checks")).toBeVisible();
+  await expect(page.locator("svg.stepfig").first()).toBeVisible();
+  // the design is saved with the project
+  await page.reload();
+  await page.getByTestId("nav-design").click();
+  await expect(page.getByTestId("slot-A-skirt")).toHaveValue("circle");
+  await expect(page.getByTestId("slot-A-neckline")).toHaveValue("boat");
 });

@@ -1,8 +1,9 @@
-// Design project, schema version 1 (plan section 4.6). Units: board positions in screen pixels at zoom 1;
+// Design project, schema version 2 (plan section 4.6). Units: board positions in screen pixels at zoom 1;
 // region points as fractions (0 to 1) of the image width and height, so they do not depend on the display size.
-import type { DesignId, Pt } from "../engine/types";
+import type { DesignId, Pt, Spec } from "../engine/types";
+import { isSpec } from "../design/spec";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export type Freedom = "strict" | "guided" | "open";
 export const FREEDOMS: Freedom[] = ["strict", "guided", "open"];
@@ -109,6 +110,12 @@ export interface Project {
   items: BoardItem[];
   palette: Swatch[];
   briefLines: BriefLine[];
+  /** The project's own design (engine spec, docs/spec.md in the engine), or null before the Design view makes one. */
+  spec: Spec | null;
+  /** Equipment the maker has (engine equipment keys); null means the engine's default (machine, overlocker, hand). */
+  equipment: Record<string, boolean> | null;
+  /** Fabric name -> width in cm, as the user measured it. A fabric without a width is guessed and flagged. */
+  fabricWidths: Record<string, number>;
 }
 
 export const newId = (): string =>
@@ -132,7 +139,16 @@ export function newProject(title: string): Project {
     items: [],
     palette: [],
     briefLines: [],
+    spec: null,
+    equipment: null,
+    fabricWidths: {},
   };
+}
+
+/** Bring a saved or imported project to the current schema. Schema 1 had no spec, equipment, or fabric widths. */
+export function migrateProject(p: Project): Project {
+  if ((p.schema as number) === SCHEMA_VERSION) return p;
+  return { ...p, schema: SCHEMA_VERSION, spec: null, equipment: null, fabricWidths: {} };
 }
 
 export function newItem(kind: ItemKind, x: number, y: number, image: ImageRef | null = null): BoardItem {
@@ -183,7 +199,7 @@ export function validateProject(p: unknown): string[] {
   const out: string[] = [];
   if (!p || typeof p !== "object") return ["import.notProject"];
   const q = p as Record<string, unknown>;
-  if (q.schema !== SCHEMA_VERSION) return ["import.schema"];
+  if (q.schema !== 1 && q.schema !== SCHEMA_VERSION) return ["import.schema"];
   for (const k of ["id", "title", "created", "modified"]) if (!isStr(q[k])) out.push(`import.field:${k}`);
   if (!oneOf(q.freedom, FREEDOMS)) out.push("import.field:freedom");
   if (!Array.isArray(q.items) || !Array.isArray(q.palette) || !Array.isArray(q.briefLines))
@@ -199,5 +215,12 @@ export function validateProject(p: unknown): string[] {
   }
   for (const s of q.palette as Record<string, unknown>[])
     if (!isStr(s.hex) || !/^#[0-9a-f]{6}$/.test(s.hex)) out.push("import.field:swatch");
+  if (q.schema === SCHEMA_VERSION) {
+    if (q.spec !== null && !isSpec(q.spec)) out.push("import.field:spec");
+    if (q.equipment !== null && (typeof q.equipment !== "object" || Array.isArray(q.equipment)))
+      out.push("import.field:equipment");
+    const w = q.fabricWidths as Record<string, unknown> | undefined;
+    if (!w || typeof w !== "object" || !Object.values(w).every(isNum)) out.push("import.field:fabricWidths");
+  }
   return out;
 }

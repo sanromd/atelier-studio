@@ -4,6 +4,8 @@
 
 export type Pt = [number, number];
 export type DesignId = "D1" | "D2" | "D3" | "D4";
+/** What the pattern views draft: an example design, or the current project's own design (its spec). */
+export type DesignChoice = DesignId | "project";
 /** A chart height in cm, as a string ("110"). */
 export type ChartSize = string;
 
@@ -70,10 +72,134 @@ export interface ApiPiece {
   labels: { text: ApiText; x: number; y: number; size: number }[];
 }
 
+export interface ApiStepSide {
+  piece: string;
+  edge: string;
+  seam: string;
+  sa: number;
+  length: number;
+}
+
+/** One assembly step (engine docs/api.md, plan section 6). */
+export interface ApiStep {
+  n: number;
+  id: string;
+  /** Garment code, or null for a design step before cutting or after the garments. */
+  garment: string | null;
+  group: string;
+  phase: number;
+  text: ApiText;
+  pieces: string[];
+  joins: { a: ApiStepSide; b: ApiStepSide; notches: { id: string; kind: string; mate: string | null }[] }[];
+  seam?: string | null;
+  /** True when a figure helps this step. */
+  figure: boolean;
+}
+
+export interface ApiTolerance {
+  garment: string;
+  measure: string;
+  /** rss: root-sum-square against the ease (girths); worst: worst case against the margin (openings). */
+  basis: "rss" | "worst";
+  nominal_cm: number;
+  required_cm: number;
+  margin_cm: number;
+  worst_cm: number;
+  rss_cm: number;
+  ok: boolean;
+  terms: { step: string; count: number; each_cm: number }[];
+  text: ApiText;
+}
+
+export interface FlatShape {
+  garment: string;
+  part: string;
+  kind: "body" | "lace" | "seam" | "gather" | "fold" | "edge" | "button" | "hook" | string;
+  pts: Pt[];
+  closed: boolean;
+}
+
+/** Front flat of the outfit (cm, y down), for the live view. */
+export interface Flat {
+  view: string;
+  bounds: [number, number, number, number];
+  shapes: FlatShape[];
+  /** Garment or component code -> fabric name. */
+  fabrics: Record<string, string>;
+}
+
+// ---------------------------------------------------------------------------- spec (engine docs/spec.md)
+
+export interface SpecComponent {
+  slot: string;
+  type: string;
+  params?: Record<string, number | string>;
+  code?: string;
+  fabric?: string;
+  name?: string;
+}
+
+export interface SpecGarment {
+  code: string;
+  kind: string;
+  fabric: string;
+  name?: string;
+  components: SpecComponent[];
+  /** Seam type per joint: "<piece number>.<edge>" -> seam type key. */
+  seams?: Record<string, string>;
+}
+
+export interface Spec {
+  spec: 1;
+  id: string;
+  title: string;
+  length?: string;
+  garments: SpecGarment[];
+  fabrics?: [string, string][];
+  placements?: string;
+  before?: string[];
+  after?: string[];
+  notes?: { garment: string; group: string; phase: number }[];
+}
+
+export interface ApiParam {
+  key: string;
+  unit: string;
+  default: number | string;
+  label: ApiText;
+  min?: number;
+  max?: number;
+  step?: number;
+  choices?: { key: string; label: ApiText }[];
+}
+
+export interface ApiComponent {
+  slot: string;
+  type: string;
+  kinds: string[];
+  label: ApiText;
+  params: ApiParam[];
+  interfaces: string[];
+  source: "golden" | "inferred";
+  /** Slot -> types this component cannot be combined with. */
+  excludes: Record<string, string[]>;
+  /** Slot -> types this component needs (one of them). */
+  needs: Record<string, string[]>;
+}
+
+/** The component catalogue (`components.json`, engine `api.components()`). */
+export interface ApiComponents {
+  spec: number;
+  kinds: { key: string; label: ApiText; slots: { key: string; label: ApiText; required: boolean }[] }[];
+  components: ApiComponent[];
+  limits: Record<string, number>;
+}
+
 export interface ApiDraft {
   api: number;
   engine: string;
-  design: { id: DesignId; title: string; slug: string; countries: string[] };
+  design: { id: string; title: string; slug: string; countries: string[] };
+  spec: Spec;
   size: string;
   equipment: Record<string, boolean>;
   measurements: Record<
@@ -82,6 +208,7 @@ export interface ApiDraft {
   >;
   warnings: ApiText[];
   checks: { ok: boolean; text: ApiText }[];
+  seam_checks: { garment: string; ok: boolean; text: ApiText }[];
   flags: { severity: "warning" | "info"; text: ApiText }[];
   pieces: ApiPiece[];
   seams: {
@@ -128,13 +255,18 @@ export interface ApiDraft {
     note: ApiText | null;
     transfer: boolean;
   }[];
-  assembly: { group: string; title: ApiText; steps: ApiText[] }[];
+  tolerances: ApiTolerance[];
+  assembly: ApiStep[];
+  assembly_checks: { ok: boolean; text: ApiText }[];
+  flat: Flat;
   notions: string[];
 }
 
 export interface ApiError {
   api: number;
   error: ApiText;
+  /** Every validation problem of a spec. */
+  errors?: ApiText[];
 }
 
 export interface ApiMeta {
@@ -238,15 +370,43 @@ export interface Placement {
   transfer: boolean;
 }
 
+/** One assembly step, rendered. */
+export interface Step {
+  n: number;
+  id: string;
+  garment: string | null;
+  group: string;
+  text: string;
+  pieces: string[];
+  joins: ApiStep["joins"];
+  seam: string | null;
+  figure: boolean;
+}
+
+export interface ToleranceRow {
+  garment: string;
+  measure: string;
+  basis: "rss" | "worst";
+  margin: number;
+  worst: number;
+  rss: number;
+  ok: boolean;
+  text: string;
+}
+
 /** One drafted design, with every engine code rendered as text. */
 export interface Draft {
-  design: DesignId;
+  /** Example design id or the spec id (piece codes start with it). */
+  design: string;
   title: string;
   countries: string[];
   size: string;
   measurements: Record<string, MeasurementUsed>;
   warnings: string[];
   checks: { ok: boolean; text: string }[];
+  seamChecks: { garment: string; ok: boolean; text: string }[];
+  assemblyChecks: { ok: boolean; text: string }[];
+  tolerances: ToleranceRow[];
   flags: { severity: "warning" | "info"; text: string }[];
   pieces: Piece[];
   seams: ApiDraft["seams"];
@@ -260,7 +420,9 @@ export interface Draft {
     buy_m: number;
   }[];
   placements: Placement[];
-  assembly: { group: string; title: string; steps: string[] }[];
+  assembly: Step[];
+  flat: Flat;
+  spec: Spec;
   notions: string[];
 }
 
@@ -288,16 +450,24 @@ export interface EngineMeta {
 /** Body measurements in cm, keyed as in `EngineMeta.measurements`. */
 export type Measurements = Record<string, number>;
 
-/** What to draft. Phase 2 adds component specs; until then a garment is one of the example designs. */
-export interface GarmentSpec {
-  design: DesignId;
+/** What to draft: an example design or a spec (engine docs/api.md, request). */
+export interface DraftRequest {
+  design?: DesignId;
+  spec?: Spec;
+  /** Chart height, or own measurements. */
+  size?: string;
+  measurements?: Measurements;
+  equipment?: Record<string, boolean>;
+  /** Fabric name -> width in cm. */
+  fabrics?: Record<string, { width_cm: number }>;
+  output?: "print" | "projector";
 }
 
 export interface Engine {
   /** Loads Pyodide, numpy, shapely, and the engine once. */
   ready(): Promise<void>;
-  /** Engine answer for own measurements (`dressgen.api.draft`). */
-  draft(spec: GarmentSpec, m: Measurements): Promise<ApiDraft | ApiError>;
+  /** Engine answer (`dressgen.api.draft`). */
+  draft(req: DraftRequest): Promise<ApiDraft | ApiError>;
   /** Embroidery transfer at 1:1 (SVG, mm). `size` is a chart height or the measurements. */
-  transfer(key: string, scale: number, spec: GarmentSpec, size: string | Measurements): Promise<string>;
+  transfer(key: string, scale: number, design: string, size: string | Measurements): Promise<string>;
 }

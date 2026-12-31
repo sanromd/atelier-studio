@@ -1,4 +1,5 @@
 // Acceptance fixture (plan section 10.2): a board with 5 images, 8 regions, and a 5-colour palette.
+import { blankSpec, setComponent } from "../../src/design/spec";
 import { png } from "../png";
 import type { Wearer } from "../../src/model/measurements";
 import { newItem, newProject, newRegion, type ElementType, type Project } from "../../src/model/project";
@@ -28,6 +29,9 @@ export async function acceptanceProject(store: ImageStore): Promise<Project> {
   p.freedom = "open";
   p.wearerId = WEARER.id;
   p.design = "D3";
+  p.spec = setComponent(blankSpec("P1", "Parade dress", "cotton lawn, ivory"), "A", "skirt", "circle");
+  p.equipment = { machine: true, overlocker: false, coverstitch: false, hand: true };
+  p.fabricWidths = { "cotton lawn, ivory": 150 };
   const kinds = ["photo", "photo", "sketch", "swatch", "photo"] as const;
   const colours: [number, number, number][] = [
     [164, 22, 26],

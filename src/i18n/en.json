@@ -11,11 +11,13 @@
     "pattern": "Pattern",
     "measure": "Measurements",
     "print": "Print",
-    "project": "Projector"
+    "project": "Projector",
+    "design": "Design"
   },
   "design": {
     "label": "Dress",
-    "option": "{{id}} {{title}} ({{countries}})"
+    "option": "{{id}} {{title}} ({{countries}})",
+    "projectOption": "This project's design: {{title}}"
   },
   "size": {
     "label": "Size",
@@ -34,7 +36,8 @@
     "drafting": "Drafting the pattern for these measurements…",
     "ready": "Pattern drafted for {{label}}.",
     "error": "The engine stopped: {{message}}",
-    "missingRequired": "Enter these measurements first: {{keys}}."
+    "missingRequired": "Enter these measurements first: {{keys}}.",
+    "noSpec": "This project has no design yet. Make one in the Design view, or pick an example design."
   },
   "pattern": {
     "pieces": "Pattern pieces",
@@ -84,7 +87,6 @@
     "transferButton": "SVG 1:1",
     "transferBooklet": "Chart in booklet",
     "doesNotFit": "does not fit",
-    "construction": "Construction ({{design}})",
     "seamFinish": "Seam finishes",
     "legend": "Lines: solid = cutting line, grey dashed = sewing line, blue = fold, ticks = notches, red dotted = embroidery placement, green = gathers, brown = lengthen or shorten.",
     "transferReady": "Transfer ready. Print at 100 % and check the 10 mm scale bar.",
@@ -445,5 +447,70 @@
     "low": "Low: hard to tell apart",
     "fine": "Readable",
     "needTwo": "Add two or more colours to check contrast."
+  },
+  "checks": {
+    "seam": "Seam checks",
+    "tolerance": "Tolerance stack-up",
+    "toleranceHint": "Each step adds an error: drafting, print or projector scale, cutting 2 mm, stitching 3 mm. Girths add up as root-sum-square against the ease; openings over the head or shoulders add up as the worst case against their margin. Values in cm.",
+    "garmentCol": "Garment",
+    "measureCol": "Measure",
+    "basisCol": "Basis",
+    "marginCol": "Margin (cm)",
+    "stackCol": "Stack-up (cm)",
+    "resultCol": "Result",
+    "ok": "Fits",
+    "fail": "Too small a margin",
+    "basis": {
+      "rss": "root-sum-square",
+      "worst": "worst case"
+    },
+    "measure": {
+      "chest": "Chest",
+      "waist": "Waist",
+      "hip": "Hip",
+      "head": "Opening over the head",
+      "shoulders": "Opening over the shoulders"
+    }
+  },
+  "assembly": {
+    "title": "Assembly ({{design}})",
+    "legend": "Figures: darker piece right side up, lighter piece wrong side up; red: edges to join; green: notches to match; blue arrow: stitching direction.",
+    "before": "Before cutting",
+    "after": "After the garments",
+    "seam": "Seam: {{seam}}",
+    "figure": "Figure for step {{n}}",
+    "noFigure": "No figure for this step: see the figure of the step before."
+  },
+  "designer": {
+    "noProject": "Create or open a project to design a dress from components.",
+    "start": "Start the design",
+    "startHint": "Start from a plain dress or from one of the example designs, then change the components.",
+    "blankDress": "Plain dress",
+    "fromExample": "From example {{id}}",
+    "defaultFabric": "cotton lawn",
+    "title": "Design",
+    "titleField": "Title",
+    "startAgain": "Start again",
+    "flat": "Front flat",
+    "flatHint": "Drafted at size {{size}} (choose the size in the Pattern view). Colours come from the project palette.",
+    "equipment": "Equipment",
+    "equipmentHint": "Seam types follow what you have: without an overlocker, overlocked seams become zigzagged.",
+    "fabricWidths": "Fabric widths",
+    "fabricWidthsHint": "Enter the width of each fabric as you measured it. Without a width the engine guesses it and adds a flag.",
+    "widthGuess": "guess {{w}}",
+    "cm": "cm",
+    "buy": "buy {{m}} m",
+    "fabric": "Fabric",
+    "noComponent": "none",
+    "inferred": "new, not sewn as a toile yet",
+    "inferredHint": "Components marked new are drafted and checked by the engine but not yet sewn as a toile. Sew a toile before you cut the fabric.",
+    "unit": {
+      "cm": "cm",
+      "count": "",
+      "fraction": "",
+      "ratio": "",
+      "bool": "",
+      "choice": ""
+    }
   }
 }

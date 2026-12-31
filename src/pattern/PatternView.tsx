@@ -11,6 +11,8 @@ import { PieceSvg } from "./PieceSvg";
 import { downloadText, pieceFileSvg, shapesSvg, svgDocument, testSquareSvg } from "./svg";
 import { nestSheets, pageGeometry, squareBox } from "../output/print/layout";
 import { bounds, placeMap, placeTransform } from "./geometry";
+import { Assembly, SeamChecks } from "../design/CheckPanels";
+import { loadSeamNames } from "../engine/charts";
 
 export function PatternView({ ds }: { ds: DraftState }) {
   const { t } = useTranslation();
@@ -45,8 +47,9 @@ export function PatternView({ ds }: { ds: DraftState }) {
         <p className="hint">{t("pattern.legend")}</p>
       </section>
       <Checks d={d} />
+      <SeamChecks d={d} />
       <SewingTables d={d} />
-      <Embroidery d={d} />
+      {d.placements.length > 0 && <Embroidery d={d} />}
       <Construction d={d} />
     </div>
   );
@@ -186,7 +189,7 @@ function Embroidery({ d }: { d: Draft }) {
       const w = size.kind === "wearer" ? wearers.find((x) => x.id === size.wearerId) : undefined;
       const m = w ? engineInput(w, meta).m : d.size;
       setMsg(t("engine.loading"));
-      const svg = await pyodideEngine.transfer(pl.key, pl.scale, { design: d.design }, m);
+      const svg = await pyodideEngine.transfer(pl.key, pl.scale, d.design, m);
       downloadText(`${pl.key}_${d.size}_transfer_1to1.svg`, svg, "image/svg+xml");
       setMsg(t("pattern.transferReady"));
     } catch (e) {
@@ -235,46 +238,38 @@ function Embroidery({ d }: { d: Draft }) {
   );
 }
 
-function useMeta(): EngineMeta | null {
-  const [meta, setMeta] = useState<EngineMeta | null>(null);
+function useMeta(): { meta: EngineMeta; seams: Record<string, string> } | null {
+  const [got, setGot] = useState<{ meta: EngineMeta; seams: Record<string, string> } | null>(null);
   useEffect(() => {
     let live = true;
-    loadMeta().then(
-      (m) => live && setMeta(m),
+    Promise.all([loadMeta(), loadSeamNames()]).then(
+      ([meta, seams]) => live && setGot({ meta, seams }),
       () => undefined,
     );
     return () => {
       live = false;
     };
   }, []);
-  return meta;
+  return got;
 }
 
 function Construction({ d }: { d: Draft }) {
   const { t } = useTranslation();
-  const meta = useMeta();
+  const got = useMeta();
   return (
-    <section className="panel">
-      <h2>{t("pattern.construction", { design: d.design })}</h2>
-      {d.assembly.map((s) => (
-        <details key={s.group}>
-          <summary>{s.title}</summary>
-          <ol>
-            {s.steps.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ol>
-        </details>
-      ))}
-      <h3>{t("pattern.seamFinish")}</h3>
-      <ul>
-        {(meta?.seamFinishes ?? []).map((f) => (
-          <li key={f.garment}>
-            <b>{f.garment}:</b> {f.text}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      <Assembly d={d} seamNames={got?.seams ?? {}} />
+      <section className="panel">
+        <h3>{t("pattern.seamFinish")}</h3>
+        <ul>
+          {(got?.meta.seamFinishes ?? []).map((f) => (
+            <li key={f.garment}>
+              <b>{f.garment}:</b> {f.text}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
 

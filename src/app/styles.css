@@ -454,3 +454,45 @@ button.danger {
   align-items: flex-start;
   gap: 24px;
 }
+
+/* Design view (phase 2) */
+.designer {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+}
+.designer .slot {
+  border: 1px solid #ddd;
+  margin: 6px 0;
+  padding: 4px 8px;
+}
+.designer .param {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0;
+}
+.designer .param input[type="number"] {
+  width: 5em;
+}
+.designer .param input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+svg.flat {
+  width: 100%;
+  max-height: 520px;
+}
+svg.stepfig {
+  width: 100%;
+  max-width: 420px;
+  max-height: 260px;
+  display: block;
+}
+ol.steps li {
+  margin-bottom: 10px;
+}
+tr.fail td {
+  color: #a8201a;
+}

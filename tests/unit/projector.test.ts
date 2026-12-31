@@ -80,7 +80,7 @@ describe("pieces on the table", () => {
   });
   it("shows a piece larger than the area in sections that share 3 cm and cover it", () => {
     const usable: Box = [0, 0, 100, 60];
-    const p = by.get("D1-S")!; // sash 193 x 33.3 cm
+    const p = by.get("D1-S")!; // sash 140 x 33.3 cm
     expect(fitsArea(p, usable)).toBe(false);
     const s = sections(p, 0, false, usable);
     expect(s.cols * s.rows).toBeGreaterThan(1);

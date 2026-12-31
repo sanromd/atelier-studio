@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestone 1a and engine work E1 are built; the app reads the engine through `dressgen.api`. Milestone 1b is next.
+Status: approved by the owner, 30 December 2026. Milestones 1a and 1b and engine work E1 are built; the app reads the engine through `dressgen.api`. Phase 2 (section 10.3) is in review.
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -16,8 +16,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 
 ## 2. What exists today (verified by reading the repositories)
 
-- **Engine:** `folk-dress-atelier/dressgen`, Python, about 7900 lines, with the JSON entry point `dressgen.api` (folk-dress-atelier docs/api.md). Blocks (bodice, sleeve, circle radius, skirt length), garments (blouse, flat collar, gorset, huipil, waistband, placket, circle, gathered and gored skirts, ruffle, petticoat, apron, sash, ring band), sizes 110, 122, and 152 from charts plus custom drafting for children 104 to 140 cm, safety checks, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. The engine tests pass, including the golden-file regression (section 8.3).
-- **Main limitation:** the four designs D1 to D4 are hard-coded in `designs.pieces()` as Python branches. There is no data format that says "this bodice with this neckline and this skirt". The component library (section 8) fixes this.
+- **Engine:** `folk-dress-atelier/dressgen`, Python, with the JSON entry point `dressgen.api` (folk-dress-atelier docs/api.md). Blocks (bodice, sleeve, circle radius, skirt length), the component library and spec format (section 8; folk-dress-atelier docs/spec.md), sizes from the Ottobre charts plus custom drafting for children 104 to 152 cm, safety checks, seam checks, the tolerance stack-up, assembly steps, the design brief (`brief.md` with [client] and [proposal] tags, tracing, palette sampling), booklets, embroidery charts, and machine files. D1 to D4 are specs. The engine tests pass, including the golden-file regression (section 8.3).
 - **Web app:** atelier-studio (this repository) is the web app. folk-dress-atelier has no web app of its own: it provides the engine and the precomputed chart drafts in `data/api/`.
 - **Skills and agents:** seven skills and five agents. They stay in the atelier and keep working without the app.
 
@@ -35,9 +34,9 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 | Piece labels and messages | Codes with parameters; the English table is `data/api/strings_en.json`. | None. |
 | Ease | Ease table per draft (body and finished values); the defaults are `EASE` in `dressgen/garments.py`. | None. |
 | Fabric requirement | `layout.yardage()`: width and shrinkage from the user's fabric (width guessed from the fabric name when not given, and flagged), shelf packing with 1 cm gaps, a 5 cm frame around embroidered pieces, plus 10 %, rounded up to 0.1 m. | None. |
-| Seam finishes | One text per garment (`seam_finishes` in the API meta). | Not per seam. |
-| Assembly steps | Steps in Simplified Technical English per garment type, as codes, listed per design (D1 to D4 only). | No figures; not generated from components. |
-| Checks | Head through the huipil neck (head + 5 cm), hem clearance 15 cm, ribbon ends 35 cm, gorset straps inside the blouse shoulder, seam lengths of joined edges; messages as codes. | No tolerance budget. |
+| Seam finishes | Per edge: the seam type of each joint, from its component or the spec's seam choice, with the allowance of that type. | None. |
+| Assembly steps | Ordered steps generated from the components, as codes, with pieces, joined edges, notches, seam type, and a figure flag (section 6). | The app draws the figures from the piece geometry. |
+| Checks | Safety and fit checks (head through every pulled-on opening, hem clearance 15 cm, tie ends 35 cm, gorset straps inside the blouse shoulder), seam checks (section 8.2), the tolerance stack-up (section 5.4), and assembly checks (section 6); messages as codes. | None. |
 | A4 tiles | `tile_pdf()`: A4 portrait, 1 cm printer margin, 1 cm overlap with dashed guides, tile names A1, A2, and so on, a 10 cm test square on tile A1. | A4 only. The app tiles on any page size the user picks (section 7.1). |
 | Plotter | `a0_pdf()` writes the whole packed sheet at 1:1. The sheets are 132 to 197 cm wide and 134 to 277 cm long (computed from the SVG headers of D1 to D4). | Larger than A0 (84.1 × 118.9 cm, ISO 216; recalled, high), the size print houses use. Needs sheets laid out by the user (section 7.1). |
 
@@ -92,26 +91,25 @@ atelier-studio/
 
 ```ts
 interface Engine {
-  ready(): Promise<void>;                                     // loads Pyodide and the engine once
-  draft(spec: GarmentSpec, m: Measurements, e: Equipment): Promise<Draft>;
-  check(spec: GarmentSpec, m: Measurements): Promise<Flag[]>;
-  components(): Promise<ComponentCatalogue>;                  // types, parameters, ranges, defaults, seams
-  transfer(motif: string, m: Measurements): Promise<Svg>;     // embroidery transfer at 1:1
+  ready(): Promise<void>;                                   // loads Pyodide and the engine once
+  draft(req: DraftRequest): Promise<ApiDraft | ApiError>;   // example design or spec; size or measurements;
+                                                            // equipment, fabric widths, output
+  transfer(key: string, scale: number, spec: DesignRef, size: string | Measurements): Promise<string>;
 }
 
 interface Draft {
-  engineVersion: string;            // submodule commit
   pieces: Piece[];                  // section 5.2
-  seams: Seam[];                    // joined edge pairs, lengths, difference, seam type
+  seams: Seam[];                    // joined edge pairs, lengths, difference
   ease: EaseRow[];                  // body measure, ease added, finished measure, per location
-  fabric: FabricNeed[];             // per fabric: width, length, buy length, layout
+  fabrics: FabricNeed[];            // per fabric: width, length, buy length
   assembly: Step[];                 // section 6
   tolerances: ToleranceRow[];       // section 5.4
-  flags: Flag[];                    // safety, fit, seams, sewing; codes with parameters
+  checks, seamChecks, assemblyChecks, flags;  // codes with parameters, rendered
+  flat: Flat;                       // front flat for the live view
 }
 ```
 
-The Python side gets one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line call the same function. Chart sizes stay precomputed JSON, so the app shows them without loading Pyodide.
+The Python side has one entry point, `dressgen.api`, that takes and returns JSON, so the worker, a future HTTP service, and the command line call the same function. The component catalogue (`components.json`) and the chart sizes of D1 to D4 with the default equipment are precomputed JSON, so the app shows them without loading Pyodide.
 
 ### 4.5 Hosting: Cloudflare Workers
 
@@ -229,7 +227,7 @@ One print output serves home printers, plotters, and print houses: the user pick
 - **On every page:** the page number (for example 2 of 9), the design title and size, the legend, and the label of each piece on it.
 - **Long rectangles:** a sash, waistband, or ruffle strip can be given as cutting dimensions only, with no paper piece, instead of being tiled.
 - **Output:** one PDF per print job (one page per sheet or tile, at true size) and SVG; the app tells the user to print at 100 % (actual size) and to measure the test square.
-- **Today's D1 to D4:** at size 152, every piece fits one A0 sheet except two long rectangles: the D1 sash (193.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the chart JSON, cutting outlines with a 1 cm margin per side). Both suit cutting dimensions.
+- **Today's D1 to D4:** at size 152, every piece fits one A0 sheet except two long rectangles: the D1 sash (140.0 × 33.3 cm) and the D3 ruffle strip (138.0 × 20.1 cm, cut 3) (computed from the chart JSON, cutting outlines with a 1 cm margin per side). Both suit cutting dimensions.
 
 ### 7.2 Projector
 
@@ -337,6 +335,35 @@ Acceptance criteria:
 Tasks: project model (schema version 1) in Zustand persisted to IndexedDB, images in their own store; `.zip` export and import; inspiration board (drag and drop photos, sketches, and swatches; text items; a note per item); manual marker with polygon and freehand (perfect-freehand), element type, and note per region; palette tool (presets, colour wheel with OKLCH harmonies, swatch sampling, contrast check, nearest thread colours with the physical-card warning); `brief.md` export and import with `[client]` and `[proposal]` tags; move the atelier's `webapp/` out of the atelier (an atelier PR) once the studio version passes the same tests.
 
 Acceptance criteria: a board with 5 images, 8 regions, and a 5-colour palette saves, reloads, exports, and imports with no loss; the exported `brief.md` passes `python -m dressgen.brief check` in CI.
+
+### 10.3 Phase 2 in detail: component library for children's dresses
+
+Engine tasks (folk-dress-atelier, first):
+
+1. Spec format version 1 (folk-dress-atelier docs/spec.md): an outfit of garments (dress, blouse, vest, overblouse, skirt, petticoat, sash, band), each with components per slot, parameters, fabric, and seam choices per joint; validation with codes; a compatibility table (`excludes`, `needs`).
+2. Components of section 8.1 as parametric functions with ranges and defaults, explicit joins, and their own assembly steps; the D1 to D4 garments as components (blouse, princess vest, peplum tabs, huipil, waistband, placket, petticoat, rebozo sash, ring band).
+3. Seam checks (section 8.2), the opening over the head and the waist over the shoulders for every pulled-on garment, and tie ends for every tie.
+4. Tolerance stack-up (section 5.4): root-sum-square against the ease for girths, worst case against the margin for openings; print or projector scale.
+5. Assembly steps (section 6) ordered by phase, with pieces, joined edges, notches, seam type, and a figure flag; assembly checks.
+6. Seam types from the equipment, with the allowance of the chosen type on both joined edges.
+7. A generic front flat from the pieces, for the live view.
+8. D1 to D4 rewritten as specs; regression rule 8.3 items 2 and 3 in the tests (pairwise sample, size grid 104 to 140 cm in 6 cm steps plus 152 cm).
+
+App tasks (atelier-studio):
+
+1. Project schema version 2: the project's spec, equipment, and fabric widths; projects of version 1 open and gain an empty spec.
+2. Design view: start from an example design or a blank dress; per garment, a choice per slot from the catalogue, the parameters with their units and ranges, the compatibility errors at once, and the safety limits; a live front flat drafted in the worker after each change; the checks, seam checks, and tolerance rows beside it.
+3. Equipment (machine, overlocker, coverstitch, hand) and fabric widths per project; every draft sends them, so seam types and the fabric requirement follow them.
+4. The pattern, print, and projector views draft the project's design at a chart size or for a wearer, in the worker.
+5. Assembly view: ordered steps with a figure per step drawn from the piece geometry (section 6): the pieces of the first join, right side and wrong side by tone, joined edges highlighted, matching notches marked, and an arrow for the stitching direction; steps without a figure say so.
+6. Tolerance table, seam checks, and assembly checks in the pattern view; no check is hidden.
+
+Acceptance criteria:
+
+- Engine: D1 to D4 drafted from their specs meet regression rule 8.3 item 2 at every golden size; every pairwise sample passes the checks, seam checks, tolerance rows, and assembly checks on the size grid; the step wording of D1 to D4 matches its golden file.
+- App: a dress made in the Design view from components saves, reloads, exports, and imports with no loss; changing a slot or a parameter redraws the flat; an incompatible choice shows the engine's error code text; the assembly view draws a figure for every step that has one; unit tests cover the spec editing, the figure placement, and the schema migration; the end-to-end tests pass in Chromium and Firefox on Linux and Windows; first load stays at most 1 MB of JavaScript, gzipped.
+
+Not in phase 2: a back view of the flat; figures drawn by hand; the `fromRegion` link from a component to a board region; allowance overrides apart from the seam choice; fibre, weight, nap, and shrinkage per fabric role; and toiles of the new components (phase 3).
 
 ## 11. Palettes
 

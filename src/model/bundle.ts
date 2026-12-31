@@ -2,13 +2,13 @@
 //   brief.md                       the design brief (src/model/brief.ts)
 //   brief/inspiration/NN-kind.ext  the board images
 //   brief/regions/*.png            crops of motif regions (when the browser can draw them)
-//   project.json                   the whole project (schema 1) and the wearer, for a lossless import
+//   project.json                   the whole project (schema 2; schema 1 files still import) and the wearer, for a lossless import
 // Unzip it into designs/<slug>/ of a design repository and `python -m dressgen.brief check <slug>` reads it.
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { Wearer } from "./measurements";
 import type { ImageStore } from "./images";
 import { cropPath, exportBrief, imagePaths, MIME, parseBrief, projectFromBrief, regionSection } from "./brief";
-import { newId, validateProject, type Project, type Region } from "./project";
+import { migrateProject, newId, validateProject, type Project, type Region } from "./project";
 
 export const FORMAT = "atelier-studio-project";
 
@@ -104,7 +104,7 @@ export async function importBundle(
     for (const it of pf.project?.items ?? [])
       if (it.image && !files[pf.images?.[it.image.id] ?? ""]) problems.push(`import.missingImage:${it.image.name}`);
     if (problems.length) return fail(...problems);
-    const p = structuredClone(pf.project);
+    const p = migrateProject(structuredClone(pf.project));
     if (taken.projects.has(p.id)) p.id = newId();
     for (const it of p.items) {
       if (!it.image) continue;

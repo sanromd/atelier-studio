@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { tt } from "../../src/i18n";
+import { blankSpec } from "../../src/design/spec";
 import type { ApiText } from "../../src/engine/types";
 import { DATA, ROOT, apiDraft, apiMeta } from "./helpers";
 
@@ -139,8 +140,10 @@ describe.skipIf(!hasWheels || !hasCPython)("Pyodide engine (the worker's runtime
       files: string[];
     };
     py.FS.mkdirTree("/home/pyodide/dressgen");
-    for (const f of manifest.files)
+    for (const f of manifest.files) {
+      if (f.includes("/")) py.FS.mkdirTree(`/home/pyodide/dressgen/${path.posix.dirname(f)}`);
       py.FS.writeFile(`/home/pyodide/dressgen/${f}`, fs.readFileSync(path.join(PUB, "engine", "dressgen", f), "utf8"));
+    }
     py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.api");
     for (const d of DESIGNS) {
       py.globals.set("_r", JSON.stringify({ design: d, measurements: CUSTOM }));
@@ -150,5 +153,12 @@ describe.skipIf(!hasWheels || !hasCPython)("Pyodide engine (the worker's runtime
       const diff = maxDiff(out, cpython(d, CUSTOM));
       expect(diff).toBeLessThanOrEqual(0.01); // cm: 0.1 mm
     }
+    // a spec from the Design view, at a chart size and with own equipment
+    const req = { spec: blankSpec("P1", "Test", "cotton lawn"), size: "116", equipment: { overlocker: false } };
+    py.globals.set("_r", JSON.stringify(req));
+    const out = JSON.parse(String(py.runPython(`import json, dressgen.api as A; json.dumps(A.draft(json.loads(_r)))`)));
+    expect(
+      maxDiff(out, python("from dressgen import api; print(json.dumps(api.draft(json.load(sys.stdin))))", req)),
+    ).toBeLessThanOrEqual(0.01);
   });
 });

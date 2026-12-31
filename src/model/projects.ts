@@ -3,7 +3,17 @@ import { create, type StoreApi, type UseBoundStore, type Mutate } from "zustand"
 import { persist, type PersistStorage } from "zustand/middleware";
 import { storage as defaultStorage } from "../app/storage";
 import { images as defaultImages, forgetImageUrl, type ImageStore } from "./images";
-import { newProject, now, type BoardItem, type BriefLine, type Project, type Region, type Swatch } from "./project";
+import {
+  migrateProject,
+  newProject,
+  now,
+  type BoardItem,
+  type BriefLine,
+  type Project,
+  type Region,
+  type Swatch,
+} from "./project";
+import type { Spec } from "../engine/types";
 
 type Patch<T> = Partial<Omit<T, "id">>;
 
@@ -15,7 +25,9 @@ export interface ProjectsState {
   remove(id: string): Promise<void>;
   /** Add a project read from a file. Its images must already be in the image store. */
   insert(p: Project): void;
-  update(patch: Patch<Pick<Project, "title" | "freedom" | "wearerId" | "design">>): void;
+  update(patch: Patch<Pick<Project, "title" | "freedom" | "wearerId" | "design" | "equipment" | "fabricWidths">>): void;
+  /** Replace the project's design (spec). */
+  setSpec(spec: Spec | null): void;
   addItem(item: BoardItem): void;
   updateItem(itemId: string, patch: Patch<BoardItem>): void;
   removeItem(itemId: string): Promise<void>;
@@ -77,6 +89,7 @@ export function createProjectStore(
           },
           insert: (p) => setState({ projects: [...get().projects, p], currentId: p.id }),
           update: (patch) => edit((p) => ({ ...p, ...patch })),
+          setSpec: (spec) => edit((p) => ({ ...p, spec })),
           addItem: (item) => edit((p) => ({ ...p, items: [...p.items, item] })),
           updateItem: (itemId, patch) => editItem(itemId, (it) => ({ ...it, ...patch })),
           removeItem: async (itemId) => {
@@ -105,8 +118,13 @@ export function createProjectStore(
       },
       {
         name: "atelier-studio-projects",
-        version: 1,
+        version: 2,
         storage,
+        // version 1 stored schema-1 projects: they gain an empty spec, the default equipment, and no fabric widths
+        migrate: (state) => {
+          const s = state as Persisted;
+          return { ...s, projects: (s.projects ?? []).map((p) => migrateProject(p as Project)) };
+        },
         partialize: (s): Persisted => ({ projects: s.projects, currentId: s.currentId }),
       },
     ),

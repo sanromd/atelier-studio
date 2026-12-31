@@ -15,6 +15,10 @@ export function StatusFlags({ meta, ds }: { meta: EngineMeta; ds: DraftState }) 
         <p className="flag warn">
           {t("engine.missingRequired", { keys: ds.error.slice(8).split(",").map(label).join(", ") })}
         </p>
+      ) : ds.error === "noSpec" ? (
+        <p className="flag warn" data-testid="no-spec">
+          {t("engine.noSpec")}
+        </p>
       ) : (
         ds.error && (
           <p className="flag err">{t("engine.error", { message: ds.error.trim().split("\n").slice(-1)[0] })}</p>

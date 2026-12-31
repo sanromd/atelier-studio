@@ -2,7 +2,7 @@
 // Pyodide engine worker: runs the folk-dress-atelier Python engine (dressgen) in the browser.
 // Created once by src/engine/pyodideEngine.ts; never create it inside a React component.
 import * as Comlink from "comlink";
-import type { ApiDraft, ApiError, GarmentSpec, Measurements } from "./types";
+import type { ApiDraft, ApiError, DraftRequest, Measurements } from "./types";
 
 interface PyodideLike {
   loadPackage(names: string[]): Promise<unknown>;
@@ -32,6 +32,8 @@ async function load(): Promise<PyodideLike> {
   for (const f of manifest.files) {
     const r = await fetch(`${base}engine/dressgen/${f}`);
     if (!r.ok) throw new Error(`engine file missing: ${f}`);
+    const dir = f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "";
+    if (dir) py.FS.mkdirTree(`/home/pyodide/dressgen/${dir}`); // specs/ holds the example specs
     py.FS.writeFile(`/home/pyodide/dressgen/${f}`, await r.text());
   }
   py.runPython("import sys; sys.path.insert(0, '/home/pyodide'); import dressgen.api, dressgen.web");
@@ -56,12 +58,11 @@ const api = {
   async ready(): Promise<void> {
     await engine();
   },
-  async draft(spec: GarmentSpec, m: Measurements): Promise<ApiDraft | ApiError> {
-    const req = { design: spec.design, measurements: m };
+  async draft(req: DraftRequest): Promise<ApiDraft | ApiError> {
     return JSON.parse(await call("json.dumps(A.draft(_a))", req)) as ApiDraft | ApiError;
   },
-  async transfer(key: string, scale: number, spec: GarmentSpec, size: string | Measurements): Promise<string> {
-    return call("W.transfer(_a['key'], _a['scale'], _a['did'], _a['m'])", { key, scale, did: spec.design, m: size });
+  async transfer(key: string, scale: number, design: string, size: string | Measurements): Promise<string> {
+    return call("W.transfer(_a['key'], _a['scale'], _a['did'], _a['m'])", { key, scale, did: design, m: size });
   },
 };
 

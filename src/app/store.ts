@@ -1,7 +1,7 @@
 // App state: what is shown, wearer profiles, and output settings. Persisted on this device only.
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ChartSize, DesignId } from "../engine/types";
+import type { ChartSize, DesignChoice } from "../engine/types";
 import type { MeasureValue, Wearer } from "../model/measurements";
 import { today } from "../model/measurements";
 import { storage } from "./storage";
@@ -10,18 +10,19 @@ import { DEFAULT_PRINT } from "../output/print/settings";
 import type { ProjectorSettings } from "../output/projector/settings";
 import { DEFAULT_PROJECTOR } from "../output/projector/settings";
 
-export type View = "board" | "palette" | "pattern" | "measure" | "print" | "project";
+export type View = "board" | "palette" | "design" | "pattern" | "measure" | "print" | "project";
 export type SizeChoice = { kind: "chart"; size: ChartSize } | { kind: "wearer"; wearerId: string };
 
 interface StudioState {
   view: View;
-  design: DesignId;
+  /** An example design, or "project": the current project's own design. */
+  design: DesignChoice;
   size: SizeChoice;
   wearers: Wearer[];
   print: PrintSettings;
   projector: ProjectorSettings;
   setView(v: View): void;
-  setDesign(d: DesignId): void;
+  setDesign(d: DesignChoice): void;
   setSize(s: SizeChoice): void;
   addWearer(label: string): string;
   /** Add a wearer read from a project file; returns the id it is stored under (a new one if the id is taken). */

@@ -29,8 +29,21 @@ describe("engine answer in the app", () => {
   it("has the ease table, fabric widths, and assembly steps", () => {
     expect(d.ease.find((e) => e.garment === "Gorset" && e.location === "Chest")).toMatchObject({ ease: 7 });
     expect(d.fabrics.every((f) => f.width_source === "guess")).toBe(true);
-    expect(d.assembly.map((a) => a.group)).toContain("gorset");
-    expect(d.assembly[0].steps[0]).toMatch(/^Wash and dry/);
+    expect(d.assembly.map((a) => a.garment)).toContain("G");
+    expect(d.assembly[0].text).toMatch(/^Wash and dry/);
+    expect(d.assembly.map((a) => a.n)).toEqual(d.assembly.map((_, i) => i + 1));
+    const sleeve = d.assembly.find((a) => a.id === "A.set_sleeve")!;
+    expect(sleeve.joins[0].notches[0]).toMatchObject({ id: "D4-A-3.cap_front.1", mate: "D4-A-1.armhole.1" });
+    expect(d.assemblyChecks.every((c) => c.ok)).toBe(true);
+  });
+
+  it("has the seam checks, the tolerance stack-up, the flat, and the spec", () => {
+    expect(d.seamChecks.length).toBeGreaterThan(0);
+    expect(d.seamChecks.every((c) => c.ok)).toBe(true);
+    expect(d.tolerances.find((r) => r.measure === "chest" && r.basis === "rss")).toBeTruthy();
+    expect(d.tolerances.every((r) => r.ok)).toBe(true);
+    expect(d.flat.shapes.some((x) => x.kind === "body")).toBe(true);
+    expect(d.spec.garments.map((g) => g.code)).toEqual(["A", "G", "B", "P"]);
   });
 
   it("reports where each measurement came from", () => {

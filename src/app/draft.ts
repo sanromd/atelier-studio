@@ -1,9 +1,11 @@
-// The draft shown now: a chart size (precomputed JSON) or a wearer's measurements (drafted by the engine).
+// The draft shown now: an example design or the project's own design, for a chart size or a wearer.
+// An example design at a chart size with the default equipment and no fabric widths loads as precomputed JSON;
+// everything else is drafted by the engine in the worker.
 import { useEffect, useState } from "react";
 import { adaptDraft } from "../engine/adapt";
 import { loadChartDraft, loadSeamNames } from "../engine/charts";
 import { pyodideEngine } from "../engine/pyodideEngine";
-import type { DesignId, Draft, EngineMeta, GarmentSpec, Measurements } from "../engine/types";
+import type { DesignChoice, Draft, DraftRequest, EngineMeta, Measurements, Spec } from "../engine/types";
 import { tt } from "../i18n";
 import { DERIVED, DESIGN_INPUTS, type Wearer } from "../model/measurements";
 import type { SizeChoice } from "./store";
@@ -14,6 +16,13 @@ export interface DraftState {
   error: string | null;
   /** Keys the garment uses that the user has not confirmed (empty for a chart size). */
   unconfirmed: string[];
+}
+
+/** What the current project adds to every draft: its design, equipment, and fabric widths. */
+export interface ProjectInput {
+  spec: Spec | null;
+  equipment: Record<string, boolean> | null;
+  fabricWidths: Record<string, number>;
 }
 
 /** Measurements sent to the engine: required values as entered (suggested ones too, for a preview);
@@ -31,19 +40,53 @@ export function engineInput(w: Wearer, meta: EngineMeta): { m: Measurements; mis
   return { m, missing };
 }
 
+/** The engine request for a design choice, a size (chart height or measurements), and the project's inputs. */
+export function draftRequest(
+  design: DesignChoice,
+  size: string | Measurements,
+  project: ProjectInput | null,
+): DraftRequest | null {
+  const req: DraftRequest = typeof size === "string" ? { size } : { measurements: size };
+  if (design === "project") {
+    if (!project?.spec) return null;
+    req.spec = project.spec;
+  } else req.design = design;
+  if (project?.equipment) req.equipment = project.equipment;
+  const widths = Object.entries(project?.fabricWidths ?? {}).filter(([, w]) => w > 0);
+  if (widths.length) req.fabrics = Object.fromEntries(widths.map(([f, w]) => [f, { width_cm: w }]));
+  return req;
+}
+
+/** True when the precomputed JSON answers the request (an example design at a chart size, default inputs). */
+export function precomputed(req: DraftRequest): boolean {
+  return !!req.design && !!req.size && !req.equipment && !req.fabrics;
+}
+
 const cache = new Map<string, Draft>();
 
-/** Draft own measurements in the engine worker; an engine error code becomes an Error with its text. */
-async function draftOwn(spec: GarmentSpec, m: Measurements): Promise<Draft> {
-  const [r, seams] = await Promise.all([pyodideEngine.draft(spec, m), loadSeamNames()]);
-  if ("error" in r) throw new Error(tt(r.error));
+/** Draft in the engine worker; an engine error code becomes an Error with its text. */
+export async function draftInWorker(req: DraftRequest): Promise<Draft> {
+  const [r, seams] = await Promise.all([pyodideEngine.draft(req), loadSeamNames()]);
+  if ("error" in r) throw new Error((r.errors ?? [r.error]).map(tt).join(" "));
   return adaptDraft(r, seams);
 }
 
-export function useDraft(meta: EngineMeta | null, design: DesignId, size: SizeChoice, wearers: Wearer[]): DraftState {
+export function useDraft(
+  meta: EngineMeta | null,
+  design: DesignChoice,
+  size: SizeChoice,
+  wearers: Wearer[],
+  project: ProjectInput | null,
+): DraftState {
   const wearer = size.kind === "wearer" ? wearers.find((w) => w.id === size.wearerId) : undefined;
   const input = wearer && meta ? engineInput(wearer, meta) : null;
-  const key = size.kind === "chart" ? `${design}:${size.size}` : `${design}:${JSON.stringify(input?.m)}`;
+  const req =
+    size.kind === "chart"
+      ? draftRequest(design, size.size, project)
+      : input
+        ? draftRequest(design, input.m, project)
+        : null;
+  const key = JSON.stringify(req);
   const missing = input?.missing.join(",") ?? "";
   const [result, setResult] = useState<{ key: string; draft: Draft | null; error: string | null }>({
     key: "",
@@ -58,15 +101,15 @@ export function useDraft(meta: EngineMeta | null, design: DesignId, size: SizeCh
       : [];
 
   useEffect(() => {
-    if (missing || (size.kind === "wearer" && !input)) return;
+    if (missing || !req) return;
     let live = true;
     const hit = cache.get(key);
     const job =
       hit !== undefined
         ? Promise.resolve(hit)
-        : size.kind === "chart"
-          ? loadChartDraft(design, size.size)
-          : draftOwn({ design }, input!.m);
+        : precomputed(req)
+          ? loadChartDraft(req.design!, req.size!)
+          : draftInWorker(req);
     job.then(
       (draft) => {
         cache.set(key, draft);
@@ -77,12 +120,13 @@ export function useDraft(meta: EngineMeta | null, design: DesignId, size: SizeCh
     return () => {
       live = false;
     };
-    // `key` covers the design, the size, and the measurement values
+    // `key` is the whole request: design or spec, size or measurements, equipment, and fabric widths
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, missing]);
 
   if (missing) return { draft: null, busy: null, error: `missing:${missing}`, unconfirmed };
+  if (!req) return { draft: null, busy: null, error: design === "project" ? "noSpec" : null, unconfirmed };
   if (result.key !== key)
-    return { draft: null, busy: size.kind === "chart" ? "loading" : "drafting", error: null, unconfirmed };
+    return { draft: null, busy: precomputed(req) ? "loading" : "drafting", error: null, unconfirmed };
   return { draft: result.draft, busy: null, error: result.error, unconfirmed };
 }

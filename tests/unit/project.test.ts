@@ -11,7 +11,7 @@ import { createProjectStore } from "../../src/model/projects";
 import { memoryImageStore } from "../../src/model/images";
 import { exportBundle, importBundle, type ProjectFile } from "../../src/model/bundle";
 import { exportBrief, parseBrief, projectFromBrief } from "../../src/model/brief";
-import { validateProject } from "../../src/model/project";
+import { migrateProject, validateProject, type Project } from "../../src/model/project";
 import { acceptanceProject, WEARER } from "./fixture-project";
 import { ROOT } from "./helpers";
 
@@ -27,7 +27,7 @@ function memoryStorage() {
   }));
 }
 
-describe("project model, schema 1", () => {
+describe("project model, schema 2", () => {
   it("saves and reloads with no loss", async () => {
     const storage = memoryStorage();
     const images = memoryImageStore();
@@ -71,7 +71,7 @@ describe("project model, schema 1", () => {
       "project.json",
     ]);
     const pf = JSON.parse(strFromU8(files["project.json"])) as ProjectFile;
-    expect(pf.schema).toBe(1);
+    expect(pf.schema).toBe(2);
 
     const fresh = memoryImageStore();
     const got = await importBundle(
@@ -95,6 +95,26 @@ describe("project model, schema 1", () => {
     const again = await importBundle("parade.zip", zip, fresh, taken, { date: DATE, size });
     expect(again.ok && again.project.id !== p.id).toBe(true);
     if (again.ok) expect(again.project.items.map((it) => it.regions)).toEqual(p.items.map((it) => it.regions));
+  });
+
+  it("opens schema 1 projects with no design, the default equipment, and no fabric widths", async () => {
+    const p = await acceptanceProject(memoryImageStore());
+    const old = structuredClone(p) as unknown as Record<string, unknown>;
+    for (const k of ["spec", "equipment", "fabricWidths"]) delete old[k];
+    old.schema = 1;
+    expect(validateProject(old)).toEqual([]);
+    expect(migrateProject(old as unknown as Project)).toEqual({ ...p, spec: null, equipment: null, fabricWidths: {} });
+    // the saved store of version 1 is migrated when it loads
+    const storage = memoryStorage();
+    await storage!.setItem("atelier-studio-projects", { state: { projects: [old], currentId: old.id }, version: 1 });
+    const s = createProjectStore(storage as never, memoryImageStore());
+    await s.persist.rehydrate();
+    expect(s.getState().projects[0]).toMatchObject({ schema: 2, spec: null, equipment: null, fabricWidths: {} });
+  });
+
+  it("refuses a project whose design is not a spec", async () => {
+    const p = await acceptanceProject(memoryImageStore());
+    expect(validateProject({ ...p, spec: { garments: 3 } })).toContain("import.field:spec");
   });
 
   it("refuses a file that is not a project", async () => {

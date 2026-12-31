@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { loadMeta } from "../engine/charts";
-import type { ChartSize, DesignId, EngineMeta } from "../engine/types";
+import type { ChartSize, DesignChoice, EngineMeta } from "../engine/types";
+import { currentProject, useProjects } from "../model/projects";
 import { useStudio, type View } from "./store";
 import { useDraft } from "./draft";
 import { PatternView } from "../pattern/PatternView";
@@ -11,10 +12,11 @@ import { ProjectorView } from "../output/projector/ProjectorView";
 import { StatusFlags } from "./StatusFlags";
 import { useHydrated } from "./hydrated";
 
-const VIEWS: View[] = ["board", "palette", "pattern", "measure", "print", "project"];
+const VIEWS: View[] = ["board", "palette", "design", "pattern", "measure", "print", "project"];
 // The board (Konva) and the palette tool load on first use, outside the first-load budget.
 const BoardView = lazy(() => import("../board/BoardView"));
 const PaletteView = lazy(() => import("../palette/PaletteView"));
+const DesignView = lazy(() => import("../design/DesignView"));
 const PATTERN_VIEWS = new Set<View>(["pattern", "measure", "print", "project"]);
 
 export function App() {
@@ -25,7 +27,12 @@ export function App() {
   useEffect(() => {
     loadMeta().then(setMeta, (e: Error) => setError(e.message));
   }, []);
-  const ds = useDraft(meta, design, size, wearers);
+  const project = useProjects(currentProject);
+  const projectInput = useMemo(
+    () => (project ? { spec: project.spec, equipment: project.equipment, fabricWidths: project.fabricWidths } : null),
+    [project],
+  );
+  const ds = useDraft(meta, design, size, wearers, projectInput);
   const hydrated = useHydrated(useStudio);
 
   if (error) return <p className="err">{t("app.loadError", { message: error })}</p>;
@@ -54,7 +61,8 @@ export function App() {
         <section className="pick row">
           <label>
             {t("design.label")}{" "}
-            <select value={design} onChange={(e) => setDesign(e.target.value as DesignId)} data-testid="design">
+            <select value={design} onChange={(e) => setDesign(e.target.value as DesignChoice)} data-testid="design">
+              <option value="project">{t("design.projectOption", { title: project?.spec?.title ?? "—" })}</option>
               {meta.designs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {t("design.option", { id: d.id, title: d.title, countries: d.countries.join(" + ") })}
@@ -92,6 +100,7 @@ export function App() {
         <Suspense fallback={<p className="status">{t("board.loading")}</p>}>
           {view === "board" && <BoardView />}
           {view === "palette" && <PaletteView />}
+          {view === "design" && <DesignView meta={meta} />}
         </Suspense>
         {view === "pattern" && <PatternView ds={ds} />}
         {view === "measure" && <MeasurementForm meta={meta} />}

@@ -142,9 +142,13 @@ export function stepFigure(step: Step, pieces: Map<string, Piece>): Figure | nul
   const taken = new Map<string, [number, number][]>();
   const take = (code: string, edge: string, t: [number, number]) =>
     taken.set(`${code} ${edge}`, [...(taken.get(`${code} ${edge}`) ?? []), t]);
-  const xs = (codes: string[]) => codes.flatMap((c) => placed.get(c)!.outline.map((p) => p[0]));
-  const minX = (codes: string[]) => (xs(codes).length ? Math.min(...xs(codes)) : 0);
-  const maxX = (codes: string[]) => (xs(codes).length ? Math.max(...xs(codes)) : 0);
+  const extent = (codes: string[], pick: (a: number, b: number) => number) => {
+    let v: number | null = null;
+    for (const c of codes) for (const p of placed.get(c)!.outline) v = v === null ? p[0] : pick(v, p[0]);
+    return v ?? 0;
+  };
+  const minX = (codes: string[]) => extent(codes, Math.min);
+  const maxX = (codes: string[]) => extent(codes, Math.max);
   let group: string[] = [A.code];
   let groupStart = -Infinity;
   // Place the other pieces, one join at a time, against the drawn piece that each is sewn to. When no join links a
@@ -248,7 +252,8 @@ export function stepFigure(step: Step, pieces: Map<string, Piece>): Figure | nul
  *  centroid cP and notch marks notchP): Q lies on the other side of eP, `gap` cm from it. Of the four placements
  *  (Q's edge either way round, mirrored or not), keep the one whose edge and notches fall closest to eP: the seam is
  *  sewn with matching ends and notches. A mirrored piece lies wrong side up. Q then moves away from eP until it
- *  overlaps no drawn outline (a gathered or eased edge is longer than its partner). */
+ *  overlaps no outline in `drawn` (the pieces of its group; a gathered or eased edge is longer than its partner).
+ *  Null when no placement exists or Q still overlaps 40 cm away: the caller draws Q in a group of its own. */
 function placeAgainst(
   eP: Pt[],
   cP: Pt,

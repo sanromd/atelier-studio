@@ -182,10 +182,13 @@ describe("assembly figures", () => {
       )!;
       const fr = f.pieces.find((p) => p.code === "D4-A-1")!;
       const bk = f.pieces.find((p) => p.code === "D4-A-2")!;
-      expect(
-        bk.outline.some((p) => insidePoly(fr.outline, p)),
-        size,
-      ).toBe(false);
+      for (const a of f.pieces)
+        for (const b of f.pieces)
+          if (a !== b)
+            expect(
+              b.outline.some((p) => insidePoly(a.outline, p)),
+              `${size} ${a.code} ${b.code}`,
+            ).toBe(false);
       expect(fr.joined.length * bk.joined.length, size).toBeGreaterThan(0);
     }
   });

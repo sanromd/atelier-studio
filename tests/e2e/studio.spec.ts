@@ -95,6 +95,10 @@ test("projector: measured area, three pieces at once, and sections", async ({ pa
 });
 
 test("design: a dress from components, with its flat, checks, and assembly figures", async ({ page }) => {
+  // an uncaught error in the page unmounts the app: report it with the failure
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto("/");
   await page.getByTestId("nav-design").click();
   await page.getByTestId("new-project").click();
@@ -111,7 +115,11 @@ test("design: a dress from components, with its flat, checks, and assembly figur
   await expect(page.getByTestId("seam-checks")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("nav-pattern").click();
   // editing a design selects it for the pattern, print, and projector views
-  await expect(page.getByTestId("design")).toHaveValue("project");
+  await expect(page.getByTestId("design"))
+    .toHaveValue("project")
+    .catch((e: Error) => {
+      throw new Error(`${e.message}\nPage errors:\n${errors.join("\n")}`);
+    });
   await expect(page.getByTestId("piece-P1-A-1")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("assembly-checks")).toBeVisible();
   await expect(page.locator("svg.stepfig").first()).toBeVisible();

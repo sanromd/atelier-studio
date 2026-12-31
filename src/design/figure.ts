@@ -1,7 +1,7 @@
-// Assembly figures (plan section 6), drawn from the real piece geometry. For a step that joins two pieces, the
-// first piece lies right side up; the second lies wrong side up, turned and mirrored so that its joined edge lies
-// along the first piece's joined edge, on the other side of it, with the two seam allowances and 0.5 cm between
-// the sewing lines. Joined edges are highlighted, the
+// Assembly figures (plan section 6), drawn from the real piece geometry. For a step that joins pieces, the
+// first piece lies right side up; each further piece lies turned (and mirrored where that matches better) so that
+// its joined edge lies along the edge of the drawn piece it is sewn to, on the other side of it, with the two seam
+// allowances and 0.5 cm between the sewing lines. Joined edges are highlighted, the
 // matching notches are marked, and an arrow inside the first piece shows the stitching direction (the edge's own
 // direction). Units: cm, y down.
 import type { Piece, Pt, Step } from "../engine/types";
@@ -98,7 +98,8 @@ function overlaps(a: Pt[], b: Pt[]): boolean {
 }
 
 function edgeOf(p: Piece, name: string): Pt[] | null {
-  return p.edges.find((e) => e.name === name)?.pts ?? null;
+  const pts = p.edges.find((e) => e.name === name)?.pts;
+  return pts && pts.length >= 2 ? pts : null;
 }
 
 function notchMarks(p: Piece, ids: Set<string>): [number, number, number, number][] {
@@ -111,74 +112,217 @@ function mapMark(f: Affine, [x, y, nx, ny]: [number, number, number, number]): [
   return [p[0], p[1], q[0] - p[0], q[1] - p[1]];
 }
 
+function polyLength(pts: Pt[]): number {
+  return pts.slice(1).reduce((t, p, i) => t + len(sub(p, pts[i])), 0);
+}
+
 function boundsOf(pts: Pt[]): [number, number, number, number] {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-/** The figure of one step, or null when the step has no figure or its pieces are not in the draft. */
+/** The figure of one step, or null when the step has no figure or its pieces are not in the draft. The first
+ *  joined piece lies right side up; every further piece of the step's joins lies against the piece it is joined
+ *  to that is already drawn. */
 export function stepFigure(step: Step, pieces: Map<string, Piece>): Figure | null {
   if (!step.figure) return null;
   const ids = new Set(step.joins.flatMap((j) => j.notches.flatMap((n) => [n.id, n.mate ?? ""])));
-  const first = step.joins.find((j) => pieces.has(j.a.piece) && pieces.has(j.b.piece));
+  const joins = step.joins.filter((j) => pieces.has(j.a.piece) && pieces.has(j.b.piece));
+  const first = joins.find((j) => edgeOf(pieces.get(j.a.piece)!, j.a.edge) && edgeOf(pieces.get(j.b.piece)!, j.b.edge));
   if (!first) return sideBySide(step, pieces);
   const A = pieces.get(first.a.piece)!;
-  const B = pieces.get(first.b.piece)!;
-  const eA = edgeOf(A, first.a.edge);
-  const eB = edgeOf(B, first.b.edge);
-  if (!eA || !eB) return sideBySide(step, pieces);
+  const eA = edgeOf(A, first.a.edge)!;
+  // a drawn piece: its transform, its side, and its outline in figure coordinates (cached for the overlap tests)
+  const placed = new Map<string, { f: Affine; tone: Tone; outline: Pt[] }>([
+    [A.code, { f: (p) => p, tone: "right", outline: A.outline }],
+  ]);
+  const failed = new Set<number>();
+  // parts of each joined edge (as fractions of its length) that a drawn piece already covers
+  const taken = new Map<string, [number, number][]>();
+  const take = (code: string, edge: string, t: [number, number]) =>
+    taken.set(`${code} ${edge}`, [...(taken.get(`${code} ${edge}`) ?? []), t]);
+  const extent = (codes: string[], pick: (a: number, b: number) => number) => {
+    let v: number | null = null;
+    for (const c of codes) for (const p of placed.get(c)!.outline) v = v === null ? p[0] : pick(v, p[0]);
+    return v ?? 0;
+  };
+  const minX = (codes: string[]) => extent(codes, Math.min);
+  const maxX = (codes: string[]) => extent(codes, Math.max);
+  let group: string[] = [A.code];
+  let groupStart = -Infinity;
+  // Place the other pieces, one join at a time, against the drawn piece that each is sewn to. When no join links a
+  // drawn piece to one not yet drawn, the pieces left (two princess seams, a sleeve seam beside the side seams, a
+  // piece whose join cannot be drawn) start a new group to the right of the drawn pieces.
+  for (;;) {
+    let grew = false;
+    joins.forEach((j, i) => {
+      const pa = placed.has(j.a.piece);
+      const pb = placed.has(j.b.piece);
+      if (pa === pb || failed.has(i)) return;
+      const [on, add] = pa ? [j.a, j.b] : [j.b, j.a];
+      const P = pieces.get(on.piece)!;
+      const Q = pieces.get(add.piece)!;
+      const eP = edgeOf(P, on.edge);
+      const eQ = edgeOf(Q, add.edge);
+      // only the notches of this join choose the placement: the other joins' notches would pull the wrong way
+      const jids = new Set(j.notches.flatMap((n) => [n.id, n.mate ?? ""]));
+      const g = placed.get(P.code)!.f;
+      const at =
+        eP && eQ
+          ? placeAgainst(
+              eP.map(g),
+              centroid(P.sewing.map(g)),
+              notchMarks(P, jids).map((m) => mapMark(g, m)),
+              Q,
+              eQ,
+              notchMarks(Q, jids),
+              on.sa + add.sa + GAP,
+              group.map((c) => placed.get(c)!.outline),
+              taken.get(`${P.code} ${on.edge}`) ?? [],
+            )
+          : null;
+      if (!at) {
+        failed.add(i);
+        return;
+      }
+      placed.set(Q.code, { f: at.f, tone: at.tone, outline: Q.outline.map(at.f) });
+      take(P.code, on.edge, at.tP);
+      take(Q.code, add.edge, at.tQ);
+      group.push(Q.code);
+      grew = true;
+    });
+    if (grew) continue;
+    // the group is complete: move it clear of the groups before it (a piece placed against its first piece can
+    // reach back to the left)
+    const shift = groupStart + SIDE_GAP - minX(group);
+    if (shift > 0)
+      for (const c of group) {
+        const { f, tone } = placed.get(c)!;
+        const g: Affine = (p) => {
+          const q = f(p);
+          return [q[0] + shift, q[1]];
+        };
+        placed.set(c, { f: g, tone, outline: pieces.get(c)!.outline.map(g) });
+      }
+    const next = joins.flatMap((j) => [j.a.piece, j.b.piece]).find((c) => !placed.has(c));
+    if (!next) break;
+    groupStart = maxX([...placed.keys()]);
+    const P = pieces.get(next)!;
+    const dx = groupStart + SIDE_GAP - P.bounds[0];
+    const f: Affine = ([x, y]) => [x + dx, y];
+    placed.set(P.code, { f, tone: "right", outline: P.outline.map(f) });
+    group = [P.code];
+  }
+  const drawn = (code: string) => placed.has(code);
+  // highlight an edge only when the piece it is sewn to is drawn too (a self-join counts: both sides are drawn)
   const joinedOn = (code: string) =>
-    step.joins.flatMap((j) =>
-      [j.a, j.b]
-        .filter((s) => s.piece === code)
-        .flatMap((s) => {
+    joins.flatMap((j) =>
+      [
+        [j.a, j.b],
+        [j.b, j.a],
+      ]
+        .filter(([s, o]) => s.piece === code && drawn(o.piece))
+        .flatMap(([s]) => {
           const pts = edgeOf(pieces.get(code)!, s.edge);
           return pts ? [pts] : [];
         }),
     );
-  const a0 = eA[0];
-  const a1 = eA[eA.length - 1];
-  const sideA = sideOf(a0, a1, centroid(A.sewing));
+  const sideA = sideOf(eA[0], eA[eA.length - 1], centroid(A.sewing));
   const arrow = arrowAlong(eA, sideA);
-  const out: FigurePiece[] = [
-    { code: A.code, tone: "right", outline: A.outline, joined: joinedOn(A.code), notches: notchMarks(A, ids) },
-  ];
-  if (A.code !== B.code) {
-    // B lies on the other side of A's edge. Of the four placements (B's edge either way round, mirrored or not)
-    // that do this, keep the one whose edge and notches fall closest to A's: the seam is sewn with matching ends
-    // and notches. A mirrored piece lies wrong side up.
-    const notchA = notchMarks(A, ids);
-    const notchB = notchMarks(B, ids);
-    const cB = centroid(B.sewing);
-    const gap = first.a.sa + first.b.sa + GAP;
-    let best: { f: Affine; tone: Tone; cost: number; b0: Pt; b1: Pt } | null = null;
+  const out: FigurePiece[] = [...placed].map(([code, { f, tone, outline }]) => {
+    const P = pieces.get(code)!;
+    const seen = new Set<string>();
+    const joined = joinedOn(code).filter((e) => {
+      const k = JSON.stringify(e);
+      return seen.has(k) ? false : (seen.add(k), true);
+    });
+    return {
+      code,
+      tone,
+      outline,
+      joined: joined.map((e) => e.map(f)),
+      notches: notchMarks(P, ids).map((m) => mapMark(f, m)),
+    };
+  });
+  return finish(out, arrow);
+}
+
+/** Placement of piece Q with its edge eQ against a drawn edge eP (figure coordinates, with the drawn piece's
+ *  centroid cP and notch marks notchP): Q lies on the other side of eP, `gap` cm from it. Of the four placements
+ *  (Q's edge either way round, mirrored or not), keep the one whose edge and notches fall closest to eP: the seam is
+ *  sewn with matching ends and notches. A mirrored piece lies wrong side up. Q then moves away from eP until it
+ *  overlaps no outline in `drawn` (the pieces of its group; a gathered or eased edge is longer than its partner).
+ *  Null when no placement exists or Q still overlaps 40 cm away: the caller draws Q in a group of its own. */
+function placeAgainst(
+  eP: Pt[],
+  cP: Pt,
+  notchP: [number, number, number, number][],
+  Q: Piece,
+  eQ: Pt[],
+  notchQ: [number, number, number, number][],
+  gap: number,
+  drawn: Pt[][],
+  taken: [number, number][],
+): { f: Affine; tone: Tone; tP: [number, number]; tQ: [number, number] } | null {
+  const cQ = centroid(Q.sewing);
+  // When one edge is much shorter than the other (a front neckline against a collar that runs to the back), it is
+  // sewn to one part of the longer edge: try the start, the middle, and the end of the longer edge. A part that
+  // another piece of this step already covers costs more, so front and back go to different ends.
+  const lP = polyLength(eP);
+  const lQ = polyLength(eQ);
+  const sub3 = (e: Pt[], r: number): { pts: Pt[]; t: [number, number] }[] =>
+    [0, 0.5, 1].map((w) => {
+      const t0 = w * (1 - r);
+      return { pts: Array.from({ length: 21 }, (_, i) => along(e, t0 + (r * i) / 20)), t: [t0, t0 + r] };
+    });
+  const whole = (e: Pt[]) => [{ pts: e, t: [0, 1] as [number, number] }];
+  const pairs =
+    lQ < 0.8 * lP
+      ? sub3(eP, lQ / lP).map((p) => ({ p, q: whole(eQ)[0] }))
+      : lP < 0.8 * lQ
+        ? sub3(eQ, lP / lQ).map((q) => ({ p: whole(eP)[0], q }))
+        : [{ p: whole(eP)[0], q: whole(eQ)[0] }];
+  const busy = (t: [number, number]) =>
+    taken.reduce((x, [u0, u1]) => x + Math.max(0, Math.min(t[1], u1) - Math.max(t[0], u0)), 0);
+  let best: {
+    f: Affine;
+    make: (shift: number) => Affine;
+    tone: Tone;
+    cost: number;
+    side: number;
+    tP: [number, number];
+    tQ: [number, number];
+  } | null = null;
+  for (const { p, q } of pairs) {
+    const a0 = p.pts[0];
+    const a1 = p.pts[p.pts.length - 1];
+    const side = sideOf(a0, a1, cP);
     for (const rev of [false, true])
       for (const mirror of [true, false]) {
-        const [b0, b1] = rev ? [eB[eB.length - 1], eB[0]] : [eB[0], eB[eB.length - 1]];
-        const f = placeOn(a0, a1, b0, b1, mirror, -sideA * gap);
-        if (sideOf(a0, a1, f(cB)) === sideA) continue;
-        let cost = 0;
-        for (let i = 0; i <= 10; i++) cost += len(sub(along(eA, i / 10), f(along(eB, rev ? 1 - i / 10 : i / 10))));
-        for (const m of notchA)
-          if (notchB.length) cost += 4 * Math.min(...notchB.map((n) => len(sub([m[0], m[1]], f([n[0], n[1]])))));
-        if (!best || cost < best.cost - 1e-9) best = { f, tone: mirror ? "wrong" : "right", cost, b0, b1 };
+        const [b0, b1] = rev ? [q.pts[q.pts.length - 1], q.pts[0]] : [q.pts[0], q.pts[q.pts.length - 1]];
+        const make = (shift: number) => placeOn(a0, a1, b0, b1, mirror, shift);
+        const f = make(-side * gap);
+        if (sideOf(a0, a1, f(cQ)) === side) continue;
+        let cost = 1000 * busy(p.t);
+        for (let i = 0; i <= 10; i++)
+          cost += len(sub(along(p.pts, i / 10), f(along(q.pts, rev ? 1 - i / 10 : i / 10))));
+        for (const m of notchP)
+          if (notchQ.length) cost += 4 * Math.min(...notchQ.map((n) => len(sub([m[0], m[1]], f([n[0], n[1]])))));
+        if (!best || cost < best.cost - 1e-9)
+          best = { f, make, tone: mirror ? "wrong" : "right", cost, side, tP: p.t, tQ: q.t };
       }
-    if (best) {
-      // a gathered or eased edge is longer than its partner: move B away until the outlines do not overlap
-      let f = best.f;
-      for (let shift = gap; shift <= gap + 40 && overlaps(A.outline, B.outline.map(f)); shift += 1)
-        f = placeOn(a0, a1, best.b0, best.b1, best.tone === "wrong", -sideA * shift);
-      out.push({
-        code: B.code,
-        tone: best.tone,
-        outline: B.outline.map(f),
-        joined: joinedOn(B.code).map((e) => e.map(f)),
-        notches: notchB.map((m) => mapMark(f, m)),
-      });
-    }
   }
-  return finish(out, arrow);
+  if (!best) return null;
+  let f = best.f;
+  const hits = (g: Affine) => {
+    const o = Q.outline.map(g);
+    return drawn.some((d) => overlaps(d, o));
+  };
+  for (let shift = gap + 1; shift <= gap + 40 && hits(f); shift += 1) f = best.make(-best.side * shift);
+  // a piece that still overlaps after 40 cm is drawn in a group of its own
+  if (hits(f)) return null;
+  return { f, tone: best.tone, tP: best.tP, tQ: best.tQ };
 }
 
 /** Arrow 1 cm inside the piece (on side `side` of the edge, as in sideOf) along its edge, from 15 % to 85 %. */

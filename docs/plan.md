@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestones 1a and 1b, engine work E1, and phase 2 (section 10.3) are built; the app reads the engine through `dressgen.api`. Phase 3, the pilot, is being prepared: the pilot guide, the seam allowances to confirm, and the feedback form are in [pilot.md](pilot.md).
+Status: approved by the owner, 30 December 2026. Milestones 1a and 1b, engine work E1, and phase 2 (section 10.3) are built; the app reads the engine through `dressgen.api`. Phase 3, the pilot, is being prepared: the pilot guide, the seam allowances to confirm, and the feedback form are in [pilot.md](pilot.md). Section 15, import from Pinterest and similar services, is a proposal for the owner's review.
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -284,7 +284,7 @@ The pilot needs no model: the manual marker plus a manual choice of components i
 
 - **Stage A, manual marker (milestone 1b):** the user draws a polygon or freehand outline and picks the element type. No download; gives labelled data for later testing.
 - **Stage B, click-to-segment (phase 4, if the pilot asks for it):** a promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
-- **Stage C, garment-part labels (phase 5, if the pilot asks for it):** a permissive detector (RF-DETR Seg or RT-DETR, Apache 2.0 per a vendor blog; check each licence file) fine-tuned on Fashionpedia (48,825 images, 27 categories, 19 parts; verified) and on our own labelled boards. Not Ultralytics YOLO (AGPL-3.0, including trained models; verified, Ultralytics page).
+- **Stage C, garment-part labels (phase 5, if the pilot asks for it):** a permissive detector (RF-DETR Seg or RT-DETR, Apache 2.0 per a vendor blog; check each licence file) fine-tuned on Fashionpedia (48,825 images, 27 categories, 19 parts; verified) and on our own labelled boards, without images from other sites unless their licence allows it (section 15.6). Not Ultralytics YOLO (AGPL-3.0, including trained models; verified, Ultralytics page).
 - **Stage D, region to parameters (phase 5):** pose landmarks (for example MediaPipe Pose, Apache 2.0, recalled) give ratios such as neckline depth over shoulder-to-waist; the app maps ratios to component parameters with a confidence and a slider. Nothing is used until the user confirms it.
 - **Claude as an optional helper:** now, export the board and work on it in Claude Code with the atelier skills (Claude writes `[proposal]` lines into `brief.md`); later, a small service holds an API key and the user presses "Ask Claude" on one item after seeing what will be sent.
 - **WebGPU on the target platforms:** support in Chrome on Linux and in Firefox on Windows and Linux was not checked (recalled, low); the WebAssembly path must work everywhere.
@@ -400,6 +400,102 @@ These wait for evidence from the pilot (phase 3): more components for the first 
 - **Colour (certain):** screen colour does not equal dyed fabric or thread.
 - **Not checked:** numpy and shapely wheel sizes for Pyodide; WebGPU support in Chrome on Linux and in Firefox; Hugging Face CORS headers under cross-origin isolation; EfficientSAM licence and size; current Claude API prices.
 
+## 15. Importing inspiration from Pinterest and similar services (proposal for the owner's review)
+
+Status: proposal of 1 January 2027, not approved, no code. It answers the owner's question: can the app import the images and notes that the pilot user keeps on her Pinterest boards, and which similar services do people use? The board today takes image files by "Add images" or by a drop of files (`BoardView.tsx` reads only `dataTransfer.files`; verified, code read), so the pilot can already use a Pinterest image that she first saves as a file.
+
+### 15.1 Pinterest API: what it allows
+
+- **What it returns:** API v5 lists the user's boards (`GET /boards`), the pins on a board (`GET /boards/{board_id}/pins`), and the user's pins (`GET /pins`), with the scopes `boards:read` and `pins:read`, plus `boards:read_secret` and `pins:read_secret` for secret boards (verified, OpenAPI description 5.32.0 and the scopes page). A pin has a title (at most 100 characters), a description (at most 800), the source link, alt text, the board and board-section ids, the dominant colour, the parent pin, and images at 150×150, 400×300, 600 px wide, and 1200 px wide; no original-size image (verified, OpenAPI 5.32.0). The pin object has no field for the Pinner's own private note, so the API cannot return her notes (verified that the field is absent; high confidence).
+- **Access and limits:** a new app needs Pinterest's review for Trial access, which allows reads at 1,000 requests per day per app, then a demo video for Standard access, which allows 1,000 `org_read` requests per minute per user per app (verified, access-tier and rate-limit pages). Apps registered on or after 14 September 2026 "may receive HTTP 403" `PINNER_DATA_ACCESS_DENIED` when they read a board or pin of a non-business user without Pinterest's authorization (verified, access-tier page). Whether this blocks a personal account reading its own boards is not stated (medium uncertainty; cause: the linked changelog was not readable here; a Trial app test or a Pinterest support answer resolves it).
+- **Sign-in:** OAuth authorization code; the token request uses HTTP Basic authentication with the app ID and the app secret; access tokens last 30 days and refresh tokens 60 days (verified, authentication page). The OpenAPI description documents no PKCE (verified). So a browser-only app cannot sign in without a server that holds the secret (inferred, high). Whether api.pinterest.com allows calls from a browser (CORS) was not checked.
+- **Storage rule:** the Developer Guidelines, section "The basics", say that "you may not store any information accessed through any Pinterest Materials including the API", apart from campaign analytics, and to call the API each time the information is needed (verified). An app that shows Pinterest content must link pins back to Pinterest, must "Not cover or obscure content from Pinterest", and must "Not create new content from Pins" (verified, section "Publishing content"). Scraping and training AI models on Pinterest Materials without permission are not allowed (verified, section "What not to do"). Asked in November 2026 whether a whiteboard app may keep imported pins, Pinterest staff answered "it depends" and pointed to a case-by-case review (verified, developer forum).
+- **Result (inferred, high):** the board keeps each image as a blob for the marker, the palette sampler, and the project `.zip`, and the marker draws over the image. API images kept that way break the storage rule and come close to "obscure" and "create new content". The API route also needs our server between her browser and Pinterest, against plan decision 4.1.4. I recommend not using the Pinterest API.
+
+### 15.2 Pinterest without the API
+
+- **Her own data export:** Settings, Privacy and data, Request your data; Pinterest emails a download link within 48 hours (verified, Pinterest help). The help page does not list what the archive holds (verified). Third-party guides say JSON files with boards, board sections, pins with titles, descriptions, source links, and image URLs, but no image files (low confidence: no guide says it tested an export). Her own export resolves this.
+- **One image, saved or copied:** Pinterest's terms (effective 12 November 2026) give every user a licence from each uploader to use their User Content, including to download it (verified, section 3(b)). Many pins are images from other sites, whose uploader may not own them (inferred), so the original owner's copyright still applies. Keeping an image on one's own computer as a design reference is the usual private use (inferred; not legal advice). The terms forbid scraping and other automated access (verified, section 2(a)); one image that the user chooses is not automated (inferred, high).
+- **Copy and paste:** an image copied in the browser ("Copy image") reaches a web page's paste event as an image file, with no network request (recalled, high).
+- **Drag from a Pinterest tab:** the drop carries the image address as `text/uri-list` and the dragged HTML as `text/html`; whether it also carries an image file depends on the browser and the system (recalled, medium; to test in Chrome, Edge, and Firefox on Windows and Linux). When only an address arrives, the app must fetch the image from i.pinimg.com, which works only if that host allows it (CORS; not checked, because this environment cannot reach the host).
+- **A pasted pin link:** reading the pin page to get its image is scraping (inferred, high). The app keeps a pasted link as a link; the user adds the image by paste or file.
+- **Browser extension:** one click could send the open pin (image, link, title) to the app. It needs an extension for Chrome and for Firefox, store reviews, and its own privacy statement (inferred, large effort). Not now.
+
+### 15.3 Other services that people use for sewing and fashion inspiration
+
+Seamwork's list of planning tools for sewists names Pinterest, Milanote, Trello, Google Drive, and Procreate (verified, Seamwork, 2022). Which of these the pilot user uses besides Pinterest is an open question (section 15.9).
+
+| Service | Import route | Label |
+|---|---|---|
+| Instagram saved posts | No API for them: the Basic Display API ended on 4 December 2024 and its replacements serve business and creator accounts (verified, Meta blog); neither reads saved posts (recalled, medium). The account data download holds saved content as JSON (third-party guide, low); whether it holds the images is not stated. Route: copy or drag one image, or keep the post link. | mixed |
+| Milanote | Boards export to PDF, PNG, Word, Markdown, or plain text, and "Generate ZIP" exports all images and files of a board (verified, Milanote help). No official API found, only an unofficial one (verified by search, medium). Route: import the ZIP, and the Markdown as text items. | verified |
+| Google Keep | Google Takeout gives HTML, JSON, and image files (verified, ghacks, without detail); one JSON per note with its text and attachment file names (recalled, medium). Route: import the Takeout folder or `.zip`. | medium |
+| Google Drive, Trello, Procreate, Apple Freeform, Miro | Images in a folder, or a board exported as images or PDF (recalled, medium). Route: import the folder, or add the images as files. | recalled |
+| Are.na | Public API version 3 with OAuth; channel contents respect visibility (verified, Are.na developer pages). Whether public channels need a token, CORS, and image sizes were not checked. Route: later, if asked. | partly verified |
+| Savee | A read-only API to a user's own saves and boards with a personal token or OAuth, as described in a third-party catalogue copied from Savee's own description (low; not checked at Savee); it may need a subscription. Route: later, if asked. | low |
+| Cosmos | No official API found, only third-party scrapers (verified by search, medium). Route: copy or drag one image. | medium |
+| Threadloop, Ravelry, Houzz | Threadloop is a sewing community with stash, pattern catalogue, and project journals; no export or API mentioned (verified, Substack, 2025). Ravelry is for knitting and crochet; Houzz is for interiors (recalled, high). Not inspiration sources for this app. | mixed |
+
+### 15.4 Recommended routes, in order
+
+1. **Paste and drop, with the source (first).** Ctrl+V on the board adds a copied image. A drop adds image files as today; it also reads the page link and the image address from the drag data. When a drop brings only an address, the app keeps it and asks the user to paste the image; it fetches the address itself only after the user confirms and only if the host allows it. Each image item keeps its source (site, page link, board name), filled from the drag data where present and editable by the user.
+2. **Link items.** A new item kind for a link: address, title typed by the user, and note. The card shows the site name and opens the page in a new tab. The app fetches nothing, so no preview image.
+3. **Import an export or a folder.** "Import board…" takes a `.zip` or a folder and recognises: a plain folder of images; a Milanote ZIP; a Google Keep Takeout; and a Pinterest data export. The Pinterest reader waits until a session reads a real export (section 15.9), because the format is not documented.
+4. **Phone share (with phase 7).** The installed web app as a share target, so "Share" in the Pinterest or Instagram app sends the image to the board (Web Share Target API: Android browsers, not iOS Safari; recalled, medium). On iPhone, a share extension in the native wrapper (inferred).
+
+Not recommended: the Pinterest API (section 15.1), reading pin pages, and a browser extension for now.
+
+### 15.5 What each route imports
+
+| Route | Image | Link | Note or description | Board name | Attribution |
+|---|---|---|---|---|---|
+| Paste | yes (as copied, often 600 to 1200 px wide on Pinterest; inferred) | no, unless the user types it | user types it | user types it | site and link typed by the user |
+| Drop | yes when the drop has a file; else after paste or a confirmed fetch | yes, from the drag data (inferred) | user types it | user types it | site and link from the drag data |
+| Link item | no | yes | user types it | user types it | the link |
+| Milanote ZIP | yes | links inside the Markdown (inferred) | Markdown text as text items | ZIP name | file names |
+| Google Keep Takeout | attached images | links in the note text | note text | label names (recalled, medium) | none beyond the note |
+| Pinterest export | only if the export holds files; else a pending item that asks for the image | source link and pin link (third-party guide, low) | pin title and description (third-party guide, low); her own notes unknown | board and section names (third-party guide, low) | pin link and source link |
+
+### 15.6 Privacy and licence handling
+
+- **On the device:** paste, drop, link items, and file imports send nothing off the device. The one exception is the fetch of a dropped image address: it runs only after the user confirms, and the prompt names the host that receives the request.
+- **Source kept:** every imported item keeps its source. `brief.md` adds the site and link to the image line, and the `.zip` keeps them in `project.json`. The `brief.md` line format must still pass `python -m dressgen.brief check --strict` (to check in the engine).
+- **Third-party images:** the export dialog says that imported images belong to their owners and that the `.zip` is for private design work, for example with a seamstress. The app offers no public sharing and no posting back to Pinterest.
+- **User names in links:** a Pinterest board link holds the Pinner's user name (recalled, high). The app keeps the board name and the pin link, not the board link.
+- **Vision training (section 9, stage C):** images that came from another site do not go into a training set unless their licence allows it. Pinterest forbids training on Pinterest Materials without permission (verified, Developer Guidelines).
+- **Libraries:** the routes need no new library. fflate (MIT, already in the app) reads the `.zip` files.
+
+### 15.7 Entry points on the Board view
+
+- **Toolbar:** "Add images" (as today), "Add link", and "Import board…". Ctrl+V works on the whole board; a short hint under the toolbar says so.
+- **Drop zone:** a hint "Drop images or links here" while something is dragged over the board.
+- **Item panel:** a "Source" group with site, link, and board name, and an "Open source" link.
+- **Import dialog:** the detected format, a list of items with tick boxes, the board name, and a list of items that still need an image, each with a "Paste image" action. Imported items land in a grid where the board is empty.
+- **Pending item:** a grey card with the title and link, marked "image needed", until the user pastes or adds the image.
+
+### 15.8 Effort and risks
+
+Effort is my estimate for one session, with review and tests (inferred, low confidence).
+
+| Work | Effort | Main risk |
+|---|---|---|
+| Item source field, project schema 3 with migration, `brief.md` source line | 1 day | the brief check rejects the new line; fix in the engine first |
+| Paste and drop with source; confirmed fetch | 1 to 2 days | drag data differs by browser and system; the fetch fails without CORS, so paste is the fallback |
+| Link items | 0.5 day | none known |
+| Folder, Milanote, and Google Keep readers | 2 days | export formats change without notice; tests use small sample exports that we make ourselves |
+| Pinterest export reader | 1 to 2 days after a real export is read | the export may hold no images, so each pin needs a paste; the format can change |
+| Phone share target | with phase 7 | iOS needs the native wrapper |
+
+Other risks: a large import (hundreds of images of about 0.2 to 1 MB each; inferred) can reach the browser's storage quota, so the dialog shows the total size before import; a second import of the same board duplicates items, so the reader skips items whose link or image hash is already on the board.
+
+### 15.9 Open questions for the owner
+
+1. Which "details" does the pilot user keep on Pinterest: her own notes on pins, the pin descriptions, board sections, or comments? The API cannot return her notes; her export may.
+2. Will she request her Pinterest data export, so a session can read its file list and one pin record (no images) and fit the reader to the real format?
+3. Which other services does she use: Instagram saves, Milanote, Google Keep, or others?
+4. Do you agree to drop the Pinterest API route?
+5. When: routes 1 and 2 during the pilot, as a pilot fix, or after the pilot? Without them she can save a Pinterest image as a file and add it with "Add images" or a file drop.
+
 ## Sources
 
 - Cloudflare Pages limits (25 MiB per file, 20,000 files, 500 builds per month): https://developers.cloudflare.com/pages/platform/limits/
@@ -415,3 +511,21 @@ These wait for evidence from the pilot (phase 3): more components for the first 
 - WebGPU in major browsers: https://web.dev/blog/webgpu-supported-major-browsers
 - Notch by Good Morning Pins (projector cutting workflow, inspiration only): https://notch.goodmorningpins.com
 - Engine code read: folk-dress-atelier main (`geom.py`, `layout.py`, `sewing.py`, `api.py`, `sizes.py`, `pattern_out.py`, `web.py`, `seamstress.py`, `checks.py`); sheet sizes computed from the SVG headers in multicultural-dress-designs `designs/*/patterns/*/`.
+- Pinterest API access tiers (Trial and Standard, `PINNER_DATA_ACCESS_DENIED` for apps registered on or after 14 September 2026): https://developers.pinterest.com/docs/key-concepts/access-tiers/
+- Pinterest API rate limits (`org_read`: 1,000 per day on Trial, 1,000 per minute per user per app on Standard): https://developers.pinterest.com/docs/reference/rate-limits/
+- Pinterest API scopes: https://developers.pinterest.com/docs/getting-started/scopes/
+- Pinterest authentication (token exchange with the app secret, token lifetimes): https://developers.pinterest.com/docs/getting-started/set-up-authentication-and-authorization/
+- Pinterest OpenAPI description 5.32.0 (pin fields, image sizes, board and pin endpoints; no PKCE): https://raw.githubusercontent.com/pinterest/api-description/main/v5/openapi.json
+- Pinterest Developer Guidelines (storage, publishing, and "What not to do" rules): https://policy.pinterest.com/en/developer-guidelines
+- Pinterest developer forum, storing imported pins in a whiteboard app (November 2026): https://community.pinterest.biz/t/can-an-approved-app-keep-imported-pins-on-a-users-whiteboard-questions-on-storing-sharing-and-saving-pins/52813
+- Pinterest Terms of Service (effective 12 November 2026): https://policy.pinterest.com/en/terms-of-service
+- Pinterest help, download your data: https://help.pinterest.com/en/article/download-your-pinterest-data
+- Third-party guide to the Pinterest export (not a test of it): https://takeoutday.org/guides/how-to-export-pinterest-data
+- Third-party guide to the Instagram export: https://takeoutday.org/guides/how-to-export-instagram-data
+- Meta, end of the Instagram Basic Display API: https://developers.facebook.com/blog/post/2024/09/04/update-on-instagram-basic-display-api
+- Milanote help, exporting your work: https://help.milanote.com/en/articles/111395-exporting-your-work
+- Google Keep notes in Takeout: https://www.ghacks.net/2021/08/09/how-to-download-and-convert-google-keep-notes/
+- Are.na developer API: https://www.are.na/developers/explore
+- Savee API in a third-party catalogue: https://apis.io/apis/savee/savee-saves-api/
+- Seamwork, digital tools for planning your sewing (2022): https://www.seamwork.com/articles/the-5-best-digital-tools-for-planning-your-sewing
+- Threadloop for sewists (2025): https://sewyouhaveaquestion.substack.com/p/threadloop-is-bringing-back-the-delight

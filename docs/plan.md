@@ -59,7 +59,7 @@ What the app is not: a tracer. Tracing a photo never gives a pattern that sews. 
 | State | Zustand, persisted to IndexedDB | MIT (verified, npm) | Image blobs are stored in their own IndexedDB store, not in the state, so the state stays small. idb-keyval (Apache 2.0, verified, npm) for storage. |
 | Colour | culori for colour spaces and OKLCH; react-colorful for the picker | MIT (verified, npm) | |
 | Workers | Comlink | Apache 2.0 (verified, npm) | Each worker (engine, vision) is a module-level singleton, created once. React StrictMode mounts components twice in development; a worker made inside a component would load Pyodide twice (recalled, high). |
-| Installable app | vite-plugin-pwa | MIT (verified, npm) | Offline cache for the app shell, chart data, Pyodide, and models. |
+| Installable app | vite-plugin-pwa | MIT (verified, npm) | Offline cache for the app shell, chart data, and Pyodide. Model files are not in the precache: they go into a runtime cache of their own only after the user turns ML selection on, and turning it off deletes that cache (section 10.5). |
 | Text | i18next and react-i18next | MIT (verified for i18next, npm) | English only now; all strings behind keys. |
 | Tests | Vitest for units; Playwright for end-to-end in Chromium and Firefox on Linux and Windows runners | MIT and Apache 2.0 (recalled, high) | |
 
@@ -281,7 +281,7 @@ Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sl
 
 ## 9. Element recognition (vision)
 
-The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. Stage B, click-to-segment, is a committed phase (phase 4, section 10.5; owner's decision, 1 January 2027). Stages C and D start only when the pilot shows where they would help.
+The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. Stage B, click-to-segment, is a committed phase (phase 4, section 10.5; owner's decision, 1 January 2027). Stages C and D start only when the pilot shows where they would help. Every vision model, in any stage, downloads only after the user opts in, as section 10.5 sets out for stage B.
 
 - **Stage A, manual marker (milestone 1b):** the user draws a polygon or freehand outline and picks the element type. No download; gives labelled data for later testing.
 - **Stage B, click-to-segment (phase 4):** opt-in: the user turns it on with a switch, and nothing is downloaded before that (section 10.5). A promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
@@ -404,7 +404,7 @@ Status: the owner committed phase G and phase 4 on 1 January 2027; this detail, 
 | Path | Content |
 |---|---|
 | `manifest.json` | Format `atelier-design-pack`, `pack_version` 1, pack id, date, app version, engine commit, spec version, embroidery format version, a hash of the component catalogue, and every file with its SHA-256 and media type. JSON Schema in the engine's `data/api/schema/`. |
-| `request.json` | What the user asks for: garment kinds, number of variants, the wearer's measurements with the source and status of each, or chart heights, embroidery (none, hand, or machine), renders (yes or no), and the description. |
+| `request.json` | What the user asks for: garment kinds, number of variants (1 to 3), the wearer's measurements with the source and status of each, or chart heights, embroidery (none, hand, or machine), renders (yes or no; no by default), and the description. |
 | `brief.md`, `brief/` | The design brief and its images in the layout of today's project export (`[client]` and `[proposal]` lines, regions with their element type, source, and status, motif crops, and the confirmed palette, and the freedom level in its Freedom section), with three changes: the wearer is "Wearer 1", the files have the pack's names, and the images are the re-encoded whole photos and region crops that the user chose. |
 | `project.json` | The project, with file names replaced, the wearer under the fixed label "Wearer 1", and no measurement history. |
 | `catalogue/` | `components.json` (with the structured values), `spec.md`, `embroidery.md`, and `strings_en.json` of the pinned engine, so an agent outside our repositories can write a valid spec. The engine commit comes from the app build (`public/engine/manifest.json`). |
@@ -437,10 +437,12 @@ The app takes no drafted pieces from a result. It drafts each variant's spec wit
 4. **folk-embroidery-charting skill with the embroidery-designer agent:** motifs and placements in the embroidery format; every motif fits at every size.
 5. **seamstress-consultant agent:** its five tasks; every finding fixed; the design drafted again.
 6. **design-critic agent:** second opinion; every finding fixed; the design drafted again.
-7. **dress-rendering skill with the render-artist agent (optional):** prompts from the render template, the front and back flats as references, the palette, and the embroidery previews; estimate the credit cost, show it, and generate only after the user's yes; compare each image with the flats and list the differences.
-8. **generative-design skill, with `dressgen.pack result`:** write the result and its manifest; `python -m dressgen.pack check` passes.
+7. **dress-rendering skill with the render-artist agent (only when the request asks for renders):** with Nano Banana 3 at 2k resolution (owner's decision); prompts from the render template, the front and back flats as references, the palette, and the embroidery previews; estimate the credit cost, show it, and generate only after the user's yes; compare each image with the flats and list the differences.
+8. **generative-design skill, with `dressgen.pack result`:** write the result and its manifest; `python -m dressgen.pack check` passes; commit the result to the project's private design repository.
 
-**An agent without the atelier** (another vendor's agent, or a chat that cannot run Python) gets `AGENT.md` and the catalogue. It can read the brief and the images and write `spec.json` and `design.md`; the app drafts and checks them on import. It cannot run the engine, the reviews, or the embroidery fit check, so its result is marked "not reviewed", and the app shows that on the design and on every output. Its embroidery goes through the same embroidery checks on import as every result's. Whether claude.ai with uploaded skills and code execution can run the whole order is not checked.
+**Supported agent:** Claude Code with the atelier repositories, to start (owner's decision). Other agents come later; the pack already carries `AGENT.md` and the catalogue for them.
+
+**An agent without the atelier** (another vendor's agent, or a chat that cannot run Python) gets `AGENT.md` and the catalogue. It can read the brief and the images and write `spec.json` and `design.md`; the app drafts and checks them on import. It cannot run the engine, the reviews, or the embroidery fit check, so its result is marked "not reviewed", and the app shows that on the design and on every output. Its embroidery goes through the same embroidery checks on import as every result's.
 
 **Privacy and licences:**
 
@@ -449,7 +451,7 @@ The app takes no drafted pieces from a result. It drafts each variant's spec wit
 - **Faces:** the pack holds no photo of a child's face. For each photo the user picks whole image, marked regions only, or leave out; the default is marked regions only (inferred choice), and a photo with no marked region is left out. A whole photo needs the user's confirmation that it shows nobody's face, child or adult, because the app has no face finder. A region that shows a face is the user's to redraw or leave out; the confirm step shows each region crop.
 - **Rights per image:** own, client-owned, or third party with its source URL (new field, section 4.6). A third-party image (for example from the web) is inspiration only: the agent may name elements and parameters from it, but it traces nothing from it and copies no designer piece. Traced transfers come only from own or client-owned images.
 - **Provider terms:** the AI provider's own terms decide how it keeps the files; the app says so before export (not legal advice).
-- **Where designs live:** generated designs stay in the user's project. A design goes into a public repository only by the owner's decision, and never with a child's name or photo.
+- **Where designs live:** generated designs stay in the user's project, and the agent also commits each result to a private design repository of that project (owner's decision), which the owner creates or asks for. A design goes into a public repository only by the owner's decision, and never with a child's name or photo.
 - **Image credits:** the agent estimates the cost, shows it, and generates only after the user's yes on that cost. Renders are marked indicative on screen and in every file.
 
 **Tasks, engine first (folk-dress-atelier, E2):**
@@ -474,13 +476,13 @@ The app takes no drafted pieces from a result. It drafts each variant's spec wit
 - **Golden cases for generation:** five fixed packs: boards rebuilt from the D1 to D4 briefs, and the pilot board. They stay in the owner's private storage, not in a public repository, because they hold his family's and the pilot user's images. They need a live agent, so they do not run in CI: a session with the atelier runs them at the end of phase G and after each change to the generative-design skill or the catalogue, and reports the cost. An agent's output is not repeatable, so the tests check properties, not exact output: every variant drafts in strict mode with every check passing on the size grid; every client item appears in the design or has a flag; the reviews leave no open finding; every motif fits at every size and has a label and a source; every render has its list of differences.
 - **Acceptance:** the pilot user makes one design from her board through a pack and a result, the app imports and prints it, and she sews a toile, as in phase 3.
 
-**Open questions for the owner:**
+**Decisions (owner, 1 January 2027):**
 
-1. Variants per pack: one design, or up to three to choose from? The plan assumes up to three.
-2. Which agents first: Claude Code with the atelier repositories only, or also claude.ai with the skills uploaded (not checked), or any agent with `AGENT.md`?
-3. Photos of people: keep "marked regions only" as the default, or make the user choose each time?
-4. Where a generated design lives outside the app: only in the user's files, or also in a private design repository per project?
-5. Renders: the default image model and resolution (D4 used Nano Banana 3 at 2k), and whether a pack asks for renders by default (the plan assumes no).
+1. A pack asks for up to three variants, and the user chooses one.
+2. The supported agent, to start, is Claude Code with the atelier repositories.
+3. Photos go into the pack as marked regions only by default; the user can choose a whole photo, with the confirmation about faces above.
+4. Generated designs also go into a private design repository per project.
+5. Renders are off by default. When a request asks for them, the agent uses Nano Banana 3 at 2k resolution and spends credits only after the owner's yes on the quoted cost.
 
 ### 10.5 Phase 4 in detail: click-to-segment
 
@@ -496,17 +498,18 @@ Dependencies (section 4.5 and section 9):
 Tasks:
 
 1. Measure MobileSAM and SAM 2.1 Hiera tiny on the target desktops (the owner's and the pilot user's computers, Windows and Linux, Chrome and Firefox), on WebGPU and on WebAssembly, and pick the model that meets the targets with the smaller download. The owner approves the pick.
-2. A module-level singleton worker with ONNX Runtime Web, created only after the user turns ML selection on.
+2. A module-level singleton vision worker with ONNX Runtime Web, created only after the user turns ML selection on.
 3. The opt-in switch (below).
-4. Marker tool with ML selection on: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
+4. Marker tool with click-to-segment on: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
 
-**Opt-in switch (owner's requirement, 1 January 2027):** ML-based segmentation and selection is off by default, and the user turns it on herself. The manual marker works the same with the switch on or off.
+**Opt-in switch (owner's requirement, 1 January 2027):** click-to-segment is off by default, and the user turns it on herself. "ML selection" is its name in the interface (an i18next key, with one line of help text under the switch: "Select a part of a photo with one click; the model runs on this computer"). The manual marker works the same with the switch on or off.
 
-- **Where:** a switch labelled "ML selection" in the marker tool bar of the Board view, where the user draws regions. It is a device setting, stored in IndexedDB beside the projects, not in a project, so it is not exported in a project file or a design pack.
-- **Before it turns on:** a dialog says what happens: the model (its name and licence) downloads once, its size in MB, where it comes from (this site, or Hugging Face when the file is fetched from there), and that images stay on the device and are never sent anywhere. The user confirms or cancels. The size is measured for the chosen model and shown from the model manifest, not typed by hand; today's unquantised MobileSAM is 44.5 MB (encoder 28.0 MB and decoder 16.5 MB, computed from section 9); an 8-bit version is about a quarter of that (inferred).
-- **While it is on:** the bar shows the download progress, then "ready", or an error with a retry; the worker loads the model on the first click on an image, and the offline cache keeps the files.
-- **Turning it off:** the same switch. The app ends the worker and deletes the model files from the browser's cache and storage, so the space is freed, and shows how much was freed. Regions already made with ML stay as they are, with their source `segmenter`. Turning it on again downloads the model again.
-- **Without support:** on a browser that cannot run the model (no WebAssembly SIMD or not cross-origin isolated; inferred conditions), the switch is shown disabled with the reason, and the manual marker stays.
+- **Where:** a switch labelled "ML selection" in the marker tool bar of the Board view (`MarkerView`), where the user draws regions. It is a device setting, stored in IndexedDB under its own key, outside the persisted project state, so a project file or a design pack never carries it.
+- **Before it turns on:** a dialog gives the model name and licence, the total download size in MB, the host that serves the files (this site, or Hugging Face, which then receives the download request and the user's IP address), and the statement that images stay on the device and are never sent anywhere. The user confirms or cancels. A model manifest lists every file that the switch downloads: the model files, the ONNX Runtime Web WebAssembly files, and the vision worker's code chunk, with the size of each; the dialog shows their sum. Unquantised MobileSAM alone is 44.5 MB (encoder 28.0 MB and decoder 16.5 MB, computed from section 9); an 8-bit version is about a quarter of that (inferred); the ONNX Runtime Web WebAssembly file adds roughly 10 to 25 MB (recalled, medium; measured in task 1).
+- **Order of events:** turning the switch on creates the vision worker, which downloads every file in the manifest into the model cache and shows the progress, then "ready", or an error with a retry. The first click on an image creates the model session and encodes that image. Turning the switch off during a download stops it and deletes the partial files.
+- **Turning it off:** the same switch. The app ends the vision worker, deletes every file in the manifest from the model cache, and shows the size freed, taken from the manifest. Regions with source `segmenter` stay as they are. Turning it on again downloads the files again.
+- **Consistency at start:** when the setting reads off (also when IndexedDB is blocked, as in a private window, and the setting falls back to memory), the app deletes any model cache that is left.
+- **Without support:** where WebAssembly with SIMD is missing (inferred condition; whether ONNX Runtime Web still ships a build without SIMD is not checked), the switch is shown disabled with the reason, and the manual marker stays. Where the page is not cross-origin isolated, click-to-segment runs single-threaded (section 4.5), and the dialog says it is slower.
 
 Acceptance (targets inferred, for the owner to confirm):
 
@@ -514,7 +517,7 @@ Acceptance (targets inferred, for the owner to confirm):
 - On 30 test images, the mean overlap (intersection over union) between the mask for one or two clicks and the hand-drawn outline is at least 0.8 for necklines, sleeves, skirts, and motifs. The 30 images are the owner's own garment photos with no faces, or images under CC BY 4.0 listed in `THIRD_PARTY.md`; the pilot boards are used only on the owner's computer and never stored in a repository.
 - The first load stays at most 1 MB of JavaScript, gzipped; the model is outside that budget.
 - End-to-end tests pass in Chromium and Firefox on Linux and Windows, with a test that the region format is the same for drawn and segmented outlines.
-- Opt-in tests: a new install has the switch off, and the app requests no model file and creates no vision worker while it is off (network and worker checks in the end-to-end test); cancelling the dialog leaves it off and requests nothing; after turning it on, the model downloads once and works offline; turning it off ends the worker, empties the model's cache entries, and keeps the ML-made regions; the setting survives a reload and is absent from the exported project file and design pack; the manual marker passes its existing tests with the switch on and off.
+- Opt-in tests: the end-to-end test serves a small fixture model through the same manifest, so CI needs no outside host and no 44.5 MB download; the real model is tested in task 1 on the target desktops. A new install has the switch off, and while it is off the app requests no file of the manifest and creates no vision worker, checked at browser-context level so that service-worker requests count. Cancelling the dialog leaves it off and requests nothing. After turning it on, every manifest file downloads once and click-to-segment works offline. Turning it off during a download leaves no partial file; turning it off after a download ends the vision worker, empties the model cache, and keeps the regions with source `segmenter`. A model cache left while the setting reads off is deleted at start. The setting survives a reload and is absent from the exported project file and design pack. The manual marker passes its existing tests with the switch on and off.
 
 ## 11. Palettes
 

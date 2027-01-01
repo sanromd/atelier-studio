@@ -214,4 +214,4 @@ Print this form, or copy it into a document. Fill it in after the fitting. Give 
 
 ## What happens next
 
-The seamstress-consultant agent reviews your exported design and your form. Each fault that it finds, and each fault in your form, is fixed in the engine or in the app before the final fabric is cut. Your answers to questions 9 to 12 decide if phases 4 and 5 (click-to-segment and garment-part labels) start.
+The seamstress-consultant agent reviews your exported design and your form. Each fault that it finds, and each fault in your form, is fixed in the engine or in the app before the final fabric is cut. Your answers to questions 9 to 12 shape phase 4 (click-to-segment, which will be built) and decide if phase 5 (garment-part labels) starts.

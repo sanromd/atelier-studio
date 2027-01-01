@@ -284,7 +284,7 @@ Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sl
 The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. Stage B, click-to-segment, is a committed phase (phase 4, section 10.5; owner's decision, 1 January 2027). Stages C and D start only when the pilot shows where they would help.
 
 - **Stage A, manual marker (milestone 1b):** the user draws a polygon or freehand outline and picks the element type. No download; gives labelled data for later testing.
-- **Stage B, click-to-segment (phase 4):** a promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
+- **Stage B, click-to-segment (phase 4):** opt-in: the user turns it on with a switch, and nothing is downloaded before that (section 10.5). A promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
 - **Stage C, garment-part labels (phase 5, if the pilot asks for it):** a permissive detector (RF-DETR Seg or RT-DETR, Apache 2.0 per a vendor blog; check each licence file) fine-tuned on Fashionpedia (48,825 images, 27 categories, 19 parts; verified) and on our own labelled boards. Not Ultralytics YOLO (AGPL-3.0, including trained models; verified, Ultralytics page).
 - **Stage D, region to parameters (phase 5):** pose landmarks (for example MediaPipe Pose, Apache 2.0, recalled) give ratios such as neckline depth over shoulder-to-waist; the app maps ratios to component parameters with a confidence and a slider. Nothing is used until the user confirms it.
 - **Regions in the design pack:** a mask from the segmenter becomes a region outline with source `segmenter` and status proposed until the user confirms it, in the same format as a hand-drawn region, so the design pack of phase G (section 10.4) carries both without a format change.
@@ -496,8 +496,17 @@ Dependencies (section 4.5 and section 9):
 Tasks:
 
 1. Measure MobileSAM and SAM 2.1 Hiera tiny on the target desktops (the owner's and the pilot user's computers, Windows and Linux, Chrome and Firefox), on WebGPU and on WebAssembly, and pick the model that meets the targets with the smaller download. The owner approves the pick.
-2. A module-level singleton worker with ONNX Runtime Web; the model loads only when the user first asks for a mask, and the offline cache keeps it.
-3. Marker tool: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
+2. A module-level singleton worker with ONNX Runtime Web, created only after the user turns ML selection on.
+3. The opt-in switch (below).
+4. Marker tool with ML selection on: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
+
+**Opt-in switch (owner's requirement, 1 January 2027):** ML-based segmentation and selection is off by default, and the user turns it on herself. The manual marker works the same with the switch on or off.
+
+- **Where:** a switch labelled "ML selection" in the marker tool bar of the Board view, where the user draws regions. It is a device setting, stored in IndexedDB beside the projects, not in a project, so it is not exported in a project file or a design pack.
+- **Before it turns on:** a dialog says what happens: the model (its name and licence) downloads once, its size in MB, where it comes from (this site, or Hugging Face when the file is fetched from there), and that images stay on the device and are never sent anywhere. The user confirms or cancels. The size is measured for the chosen model and shown from the model manifest, not typed by hand; today's unquantised MobileSAM is 44.5 MB (encoder 28.0 MB and decoder 16.5 MB, computed from section 9); an 8-bit version is about a quarter of that (inferred).
+- **While it is on:** the bar shows the download progress, then "ready", or an error with a retry; the worker loads the model on the first click on an image, and the offline cache keeps the files.
+- **Turning it off:** the same switch. The app ends the worker and deletes the model files from the browser's cache and storage, so the space is freed, and shows how much was freed. Regions already made with ML stay as they are, with their source `segmenter`. Turning it on again downloads the model again.
+- **Without support:** on a browser that cannot run the model (no WebAssembly SIMD or not cross-origin isolated; inferred conditions), the switch is shown disabled with the reason, and the manual marker stays.
 
 Acceptance (targets inferred, for the owner to confirm):
 
@@ -505,6 +514,7 @@ Acceptance (targets inferred, for the owner to confirm):
 - On 30 test images, the mean overlap (intersection over union) between the mask for one or two clicks and the hand-drawn outline is at least 0.8 for necklines, sleeves, skirts, and motifs. The 30 images are the owner's own garment photos with no faces, or images under CC BY 4.0 listed in `THIRD_PARTY.md`; the pilot boards are used only on the owner's computer and never stored in a repository.
 - The first load stays at most 1 MB of JavaScript, gzipped; the model is outside that budget.
 - End-to-end tests pass in Chromium and Firefox on Linux and Windows, with a test that the region format is the same for drawn and segmented outlines.
+- Opt-in tests: a new install has the switch off, and the app requests no model file and creates no vision worker while it is off (network and worker checks in the end-to-end test); cancelling the dialog leaves it off and requests nothing; after turning it on, the model downloads once and works offline; turning it off ends the worker, empties the model's cache entries, and keeps the ML-made regions; the setting survives a reload and is absent from the exported project file and design pack; the manual marker passes its existing tests with the switch on and off.
 
 ## 11. Palettes
 

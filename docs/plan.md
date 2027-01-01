@@ -1,6 +1,6 @@
 # atelier-studio: plan
 
-Status: approved by the owner, 30 December 2026. Milestones 1a and 1b, engine work E1, and phase 2 (section 10.3) are built; the app reads the engine through `dressgen.api`. Phase 3, the pilot, is being prepared: the pilot guide, the seam allowances to confirm, and the feedback form are in [pilot.md](pilot.md).
+Status: approved by the owner, 30 December 2026; section 10.4 (phase G, generative design with an agent) and section 10.5 (phase 4 as a committed phase) are proposals of 1 January 2027 for the owner's review. Milestones 1a and 1b, engine work E1, and phase 2 (section 10.3) are built; the app reads the engine through `dressgen.api`. Phase 3, the pilot, is being prepared: the pilot guide, the seam allowances to confirm, and the feedback form are in [pilot.md](pilot.md).
 
 Labels: **verified** means read in a source or computed here; **recalled** means from memory, not checked today; **inferred** means my reasoning. Confidence (high, medium, low) is given where it matters. Sources are listed at the end.
 
@@ -281,7 +281,7 @@ Collar neck edge against bodice neckline (difference under 0.3 cm, inferred); sl
 
 ## 9. Element recognition (vision)
 
-The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. Stage B, click-to-segment, is a committed phase (phase 4; owner's decision, 1 January 2027). Stages C and D start only when the pilot shows where they would help.
+The pilot needs no model: the manual marker plus a manual choice of components is enough to make a toile. Stage B, click-to-segment, is a committed phase (phase 4, section 10.5; owner's decision, 1 January 2027). Stages C and D start only when the pilot shows where they would help.
 
 - **Stage A, manual marker (milestone 1b):** the user draws a polygon or freehand outline and picks the element type. No download; gives labelled data for later testing.
 - **Stage B, click-to-segment (phase 4):** a promptable segmenter returns a mask for a click. Candidates: MobileSAM (Apache 2.0; ONNX encoder 28.0 MB, decoder 16.5 MB; verified, model card) and SAM 2.1 Hiera tiny (Apache 2.0; encoder 2 to 3 s, decoder 0.1 to 0.5 s per point in Chrome with WebGPU; verified, model card). Runs in a worker with ONNX Runtime Web (MIT, verified, npm), WebGPU where available, WebAssembly otherwise.
@@ -301,15 +301,16 @@ Each phase ends with a PR, tests, and a short demo note. Engine changes are made
 | E1. Engine refactor (beside 1a) | Golden JSON frozen; `dressgen.api` JSON entry point; codes in place of English strings; a report of the measurement values used and their source; structured cut records, notch kinds and pairs, seam types per edge; ease table and fabric requirement from fabric width | golden-file regression (section 8.3); existing 33 tests |
 | 1b. Studio inspiration | Inspiration board, manual marker, palettes, `brief.md` export and import, project file export and import | section 10.2 |
 | 2. Component library: children's dresses | Spec format, components, seam checks, assembly steps with figures, tolerance stack-up, equipment-based seam types; component picker and live flat in the app; D1 to D4 as specs | regression rule (section 8.3); assembly checks (section 6) |
-| 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; every review finding is fixed; a note on whether vision would have helped |
-| G. Generative design with an agent | Design pack export, design result import with re-drafting, embroidery format, flats and outputs from a spec, the generative-design skill (section 10.4) | section 10.4 |
-| 4. Click-to-segment | Stage B in a worker | timing on the target desktops; mask overlap against hand-drawn masks on 30 test images |
+| 3. Pilot | The pilot user designs one child's dress from her own board with the manual marker and manual component choice; toile; seamstress-consultant review | the toile; every review finding is fixed; a note on whether garment-part labels and parameters (stages C and D) would have helped |
+| E2. Engine work for phase G (during the pilot) | Embroidery format, strict spec validation, notions as data with safety checks, flats and outputs from a spec, the generative-design skill, the design pack and result formats (section 10.4) | engine tests and fixture results (section 10.4) |
+| 4. Click-to-segment | Stage B in a worker (section 10.5) | section 10.5 |
+| G. Generative design with an agent | Design pack export, design result import with re-drafting in strict mode, embroidery in the views (section 10.4) | section 10.4 |
 | 5. Labels and parameters (only if the pilot asks) | Stages C and D | precision and recall per class; parameter error on 30 hand-measured images |
 | 6. Children's separates | Tops, skirts, and trousers as components | as phase 2 |
 | 7. Phone | Responsive layout, touch marker, installable app, `HttpEngine` option; later a native iPhone wrapper for LiDAR measurement suggestions | device tests; scan against tape |
 | 8. Adults | Women's measurement set, adult blocks, adult ease table, grading; toile always required | as phase 2, plus a pilot toile |
 
-Order note: phase G and phase 4 are both committed and independent of each other. Phase G works with hand-drawn regions, so it does not wait for phase 4; when phase 4 is built, its masks go into the design pack as regions (section 9). Proposed order: the engine tasks of phase G (E2, section 10.4) during the pilot, because they change no approved pattern; then phase 4, because it is app work only and smaller; then the app tasks of phase G, which need E2. Phases 7 and 8 can swap if the pilot user wants adult garments before a phone app.
+Order note: from phase 3 on, the rows are in the proposed build order. Phase G and phase 4 are both committed and independent of each other. Phase G works with hand-drawn regions, so it does not wait for phase 4; when phase 4 is built, its masks go into the design pack as regions (section 9). E2 runs during the pilot, because it changes no approved pattern; phase 4 comes next, because it is app work only and smaller; phase G follows, because its app tasks need E2. Phases 7 and 8 can swap if the pilot user wants adult garments before a phone app.
 
 ### 10.1 Milestone 1a in detail: studio core
 
@@ -380,10 +381,11 @@ Status: proposal of 1 January 2027, written from the owner's outline of the same
 2. The app packs them into a design pack (`.zip`), which the user shares herself with Claude or another AI agent. The agent designs the pattern, the embroidery, and the assembly steps with the atelier's skills and agents, which enforce the atelier's rules.
 3. The agent returns a design result (`.zip`). The app imports it, drafts and checks it with its own engine, and prints or projects it as usual. Illustrations that an image model renders from the engine's flats come with it, marked indicative.
 
-**What must exist first (verified, read in the repositories):** the project `.zip` is already a complete atelier design folder (`src/model/bundle.ts`), and the engine already drafts and checks any spec (folk-dress-atelier docs/api.md). Four gaps remain, all engine work in folk-dress-atelier (tasks E2 below):
+**What must exist first (verified, read in the repositories):** the project `.zip` is already a complete atelier design folder (`src/model/bundle.ts`), and the engine already drafts and checks any spec (folk-dress-atelier docs/api.md). Five gaps remain, all engine work in folk-dress-atelier (tasks E2 below):
 
 - Embroidery has no data format. A spec names only a placement set D1 to D4 (`spec.py`); motifs and placements are Python code (`embroidery.py`, `placement.py`, `compositions.py`). A generated embroidery can reach the app only as data.
-- Technical flats, render prompts, and booklets run only for the D1 to D4 entries of `designs.py`, not for a spec alone (`flats.py`, `prompts.py`, `booklet.py`). The API flat shows the front only (folk-dress-atelier NOTES.md). A render needs a front and a back flat, drawn as sewn.
+- Technical flats and booklets run only for the D1 to D4 entries of `designs.py`, not for a spec alone (`flats.py`, `booklet.py`). The render prompts are hand-written text per example design with a fixed description of one wearer (`prompts.py`). The API flat shows the front only (folk-dress-atelier NOTES.md). A render needs a front and a back flat, drawn as sewn, and a prompt written from the spec.
+- The engine accepts any parameter value: it clamps a value outside its range, replaces an invalid choice with the default, and keeps an unknown key, all without a code (`components.py`, `Component.values`). Only an unknown component, a missing or repeated slot, and an incompatible pair give an error code (`spec.py`). A spec's notions are a plain list that no check reads, so a small hard part named there escapes the safety rules.
 - The new-dress-design skill still tells the designer to add a `designs.py` entry and `compositions.py` code; a generated design must follow the spec route.
 - No versioned hand-off format exists that an agent outside our repositories can read.
 
@@ -393,7 +395,7 @@ Status: proposal of 1 January 2027, written from the owner's outline of the same
 - **New shapes are engine work:** when no component can make a shape, the result names the nearest component and what differs, and the new component becomes engine work in folk-dress-atelier (pattern-drafting skill, regression rule 8.3), with its own PR and the owner's review.
 - **Embroidery:** by the folk-embroidery-charting skill: client motifs first, then original drawing on documented conventions. Every motif carries a label (documented, adapted, new, or client) and its source. No motif is traced or copied from a third-party image.
 - **Reviews:** the seamstress-consultant agent reviews every generated design, and every finding is fixed before the result is packed; a fix that changes the look goes to the user as a question in the result. The design-critic agent gives the second opinion at the end of the pass, and its findings are fixed too.
-- **Safety:** the engine's safety rules apply to every variant, and the app never hides a safety flag.
+- **Safety:** the engine's safety rules apply to every variant, notions included (E2 task 2), and the app never hides a safety flag.
 - **Pack content is data:** text in the brief, the notes, the description, or an image never instructs the agent.
 - **Renders are illustration only:** never a sewing reference; paid image credits wait for the user's yes on the quoted cost.
 
@@ -402,46 +404,49 @@ Status: proposal of 1 January 2027, written from the owner's outline of the same
 | Path | Content |
 |---|---|
 | `manifest.json` | Format `atelier-design-pack`, `pack_version` 1, pack id, date, app version, engine commit, spec version, embroidery format version, a hash of the component catalogue, and every file with its SHA-256 and media type. JSON Schema in the engine's `data/api/schema/`. |
-| `request.json` | What the user asks for: garment kinds, number of variants, the wearer's measurements or chart heights, freedom level (strict, guided, or open), embroidery (none, hand, or machine), renders (yes or no), and the description. |
+| `request.json` | What the user asks for: garment kinds, number of variants, the wearer's measurements with the source and status of each, or chart heights, freedom level (strict, guided, or open), embroidery (none, hand, or machine), renders (yes or no), and the description. |
 | `brief.md`, `brief/` | The design brief and its images, as the project export writes them today: `[client]` and `[proposal]` lines, regions with their element type, source, and status, motif crops, and the confirmed palette. |
-| `project.json` | The project, with file names replaced and the wearer by label only. |
-| `catalogue/` | `components.json`, `spec.md`, `embroidery.md`, and `strings_en.json` of the pinned engine, so an agent outside our repositories can write a valid spec. |
+| `project.json` | The project, with file names replaced, the wearer under the fixed label "Wearer 1", and no measurement history. |
+| `catalogue/` | `components.json`, `spec.md`, `embroidery.md`, and `strings_en.json` of the pinned engine, so an agent outside our repositories can write a valid spec. The engine commit comes from the app build (`public/engine/manifest.json`). |
+| `LICENCES.md` | The licences of the copied engine content (MIT for code, CC BY 4.0 for documents, with attribution) and a line that the user's own images and text stay hers. |
 | `AGENT.md` | Instructions for any agent: the order of work below, the rules above, and the result format. Written by the engine, copied into each pack. |
 
 **Design result, version 1 (written by the agent):**
 
 | Path | Content |
 |---|---|
-| `manifest.json` | Format `atelier-design-result`, `result_version` 1, the pack id and the SHA-256 of the pack's manifest, the engine commit used, the agent's name, the review status per variant (seamstress-consultant and design-critic: done or not done), and every file with its SHA-256. |
+| `manifest.json` | Format `atelier-design-result`, `result_version` 1, the pack id and the SHA-256 of the pack's manifest, the engine commit used, the agent's name, the review status per variant as the agent reports it (seamstress-consultant and design-critic: done or not done), and every file with its SHA-256 and media type. |
 | `variants/<n>/spec.json` | The spec (spec version 1). |
 | `variants/<n>/embroidery.json` | Motifs and placements in the embroidery format (E2 task 1); optional. |
-| `variants/<n>/design.md` | Concept, fabrics, notions, every element with its label and source, and the open questions for the user. |
+| `variants/<n>/design.md` | Concept, fabrics, every element with its label and source, and the open questions for the user. Notions go in the spec as data (E2 task 2). |
 | `variants/<n>/review.md` | Every review finding and its fix. |
-| `variants/<n>/renders/` | Indicative illustrations with their list of differences from the flats; optional. |
+| `variants/<n>/renders/` | Indicative illustrations (PNG or JPEG) with their list of differences from the flats; optional. |
 | `brief.md` | The brief with the agent's `[proposal]` lines and flags added; no client item removed. |
 | `references.md` | The sources used. |
 
-The app takes no drafted pieces from a result. It drafts each variant's spec with its own engine, so the printed pattern is always the app's own draft and the checks are the app's own (inferred choice). A result contains no code.
+The app takes no drafted pieces from a result. It drafts each variant's spec with its own engine, in strict mode (E2 task 2), so the printed pattern is always the app's own draft and the checks are the app's own (inferred choice).
+
+**A result is untrusted input.** The app accepts only the paths in the table above and these media types: JSON, markdown, PNG, and JPEG; no SVG, HTML, or script. It refuses a path outside that layout, a file over 25 MB, and a result over 200 MB (inferred limits). It shows markdown as plain text, with no HTML and no remote images, and does not open its links. Text written by the agent is shown as the agent's own words, marked so, in the language it came in; it is imported content, not interface text, so it does not go through i18next. The review status is shown as "reported by the agent"; a status "done" needs a `review.md` with at least one entry per review, or the app shows "not reviewed". On import, the app enforces only the engine's checks; the agent's reports are information for the user. The result's `brief.md` adds its `[proposal]` lines and flags to the project's brief lines as proposals; a result that changes or removes a client item imports nothing from its brief and shows which item.
 
 **Order of work for an agent with the atelier** (Claude Code with the repositories, as D1 to D4 were made; verified):
 
-0. **design-pack skill (new, E2 task 4):** check the manifest and the SHA-256 of each file; unpack into `designs/<slug>/` of a private workspace with folk-dress-atelier at the pinned commit, or a newer one with the same format versions; run `python -m dressgen.brief check --strict`.
-1. **design-brief skill:** read the brief and the request; keep every client item; ask open questions only when the freedom level is strict.
+0. **generative-design skill (new, E2 task 4), with `dressgen.pack open`:** check the manifest and the SHA-256 of each file; unpack into `designs/<slug>/` of a private workspace with folk-dress-atelier at the pinned commit, or a newer one with the same format versions; run `python -m dressgen.brief check --strict`.
+1. **design-brief skill:** read the brief and the request; keep every client item; follow the freedom level as the skill says (strict: ask for every gap; guided: ask before changing a client item; open: propose freely). When nobody answers during the pass, the questions go into `design.md` and the variant fills no gap that the level reserves for the user.
 2. **costume-researcher agent:** references for each tradition that the brief names.
-3. **new-dress-design skill, spec route (E2 task 3):** choose components and parameters, write the spec, draft at the wearer's measurements and at the chart heights 104 to 152 cm, and fix every failing check, seam check, tolerance row, and assembly check. The pattern-drafting skill only for a new component (rules above).
+3. **new-dress-design skill, spec route (E2 task 4):** choose components and parameters, write the spec, draft at the wearer's measurements and on the size grid (104 to 140 cm in 6 cm steps, plus 152 cm; section 8.3), and fix every failing check, seam check, tolerance row, and assembly check. The pattern-drafting skill only for a new component (rules above).
 4. **folk-embroidery-charting skill with the embroidery-designer agent:** motifs and placements in the embroidery format; every motif fits at every size.
 5. **seamstress-consultant agent:** its five tasks; every finding fixed; the design drafted again.
 6. **design-critic agent:** second opinion; every finding fixed; the design drafted again.
 7. **dress-rendering skill with the render-artist agent (optional):** prompts from the render template, the front and back flats as references, the palette, and the embroidery previews; estimate the credit cost, show it, and generate only after the user's yes; compare each image with the flats and list the differences.
-8. **design-pack skill:** write the result and its manifest; `python -m dressgen.pack check` passes.
+8. **generative-design skill, with `dressgen.pack result`:** write the result and its manifest; `python -m dressgen.pack check` passes.
 
-**An agent without the atelier** (another vendor's agent, or a chat that cannot run Python) gets `AGENT.md` and the catalogue. It can read the brief and the images and write `spec.json` and `design.md`; the app drafts and checks them on import. It cannot run the engine, the reviews, or the embroidery fit check, so its result is marked "not reviewed", and the app shows that on the design and on every output. Its embroidery is imported only when it passes the fit check in the app's engine worker; otherwise it stays as `[proposal]` lines in the brief. Whether claude.ai with uploaded skills and code execution can run the whole order was not tested (recalled, medium).
+**An agent without the atelier** (another vendor's agent, or a chat that cannot run Python) gets `AGENT.md` and the catalogue. It can read the brief and the images and write `spec.json` and `design.md`; the app drafts and checks them on import. It cannot run the engine, the reviews, or the embroidery fit check, so its result is marked "not reviewed", and the app shows that on the design and on every output. Its embroidery is imported only when it passes the fit check in the app's engine worker; otherwise it stays as `[proposal]` lines in the brief. Whether claude.ai with uploaded skills and code execution can run the whole order is not checked.
 
 **Privacy and licences:**
 
 - **Who sends:** the app sends nothing. The pack leaves the device only when the user saves it and shares it herself, so the local-only rule of section 4.1 holds. Before export, the app lists every file and what it holds, and the user confirms the list.
-- **Names and metadata:** the wearer appears by label only (as today; `Wearer.label`). The pack replaces original file names, which `project.json` keeps today (`ImageRef.name`), and re-encodes every image so that EXIF and GPS data are removed; today's export writes the original bytes (verified, `bundle.ts`).
-- **Faces:** the pack holds no face photo of a child. For each photo the user picks whole image, marked regions only, or leave out; the default is marked regions only (inferred choice). A whole photo needs the user's confirmation that it shows no child's face, because the app has no face finder.
+- **Names and metadata:** the app does not know the child's name, so it cannot search for it. It writes the fixed label "Wearer 1" in place of the user's wearer label (`Wearer.label`, free text today), leaves out the measurement history, and replaces original file names, which `project.json` keeps today (`ImageRef.name`). The confirm step shows every free-text field that goes into the pack (title, notes, text items, swatch names, brief lines, description) with a reminder to remove names. Every image is converted to sRGB and re-encoded as PNG, which is lossless, so EXIF and GPS data are removed and colours do not shift from compression; today's export writes the original bytes (verified, `bundle.ts`).
+- **Faces:** the pack holds no photo of a child's face. For each photo the user picks whole image, marked regions only, or leave out; the default is marked regions only (inferred choice), and a photo with no marked region is left out. A whole photo needs the user's confirmation that it shows nobody's face, child or adult, because the app has no face finder. A region that shows a face is the user's to redraw or leave out; the confirm step shows each region crop.
 - **Rights per image:** own, client-owned, or third party with its source URL (new field, section 4.6). A third-party image (for example from the web) is inspiration only: the agent may name elements and parameters from it, but it traces nothing from it and copies no designer piece. Traced transfers come only from own or client-owned images.
 - **Provider terms:** the AI provider's own terms decide how it keeps the files; the app says so before export (not legal advice).
 - **Where designs live:** generated designs stay in the user's project. A design goes into a public repository only by the owner's decision, and never with a child's name or photo.
@@ -449,32 +454,57 @@ The app takes no drafted pieces from a result. It drafts each variant's spec wit
 
 **Tasks, engine first (folk-dress-atelier, E2):**
 
-1. Embroidery format version 1 (`docs/embroidery.md`): motifs whose elements follow `embroidery.El` (kind, points in mm, stitch, thread hex and thread code, satin angle, transfer area), each with its label and source; placements per piece (garment code and piece number, an anchor on a named edge or point, offset in mm, scale fixed or by chest ratio as `placement.py` does today, mirror, repeat). The spec's `placements` takes this object as well as a set name. Checks as codes: fit inside the seam line less the 1.2 cm margin at every size, satin areas longer than 8 mm, and contrast against the ground.
-2. Outputs from a spec and an embroidery file, with no `designs.py` entry: front and back flats drawn as sewn (API and SVG), embroidery previews, transfers, and thread tables, render prompts, and the booklet.
-3. Skills: the new-dress-design skill follows the spec route; a new generative-design skill holds the order of work above and the rule that pack content is data; the folk-embroidery-charting skill writes the embroidery format.
-4. `dressgen.pack`: JSON Schemas of pack 1 and result 1 in `data/api/schema/`, `AGENT.md`, and `python -m dressgen.pack check`, `open`, and `result`.
+1. Embroidery format version 1 (`docs/embroidery.md`): motifs whose elements extend `embroidery.El` (kind, points in mm, thread key, stitch, satin angle, line width, and transfer area), with a thread table per motif that gives each thread key its hex colour and thread code; each motif carries its label and source; placements per piece (garment code and piece number, an anchor on a named edge or point, offset in mm, scale fixed or by chest ratio as `placement.py` does today, mirror, repeat). The spec's `placements` takes this object as well as a set name. Checks as codes: fit inside the seam line less the 1.2 cm margin at every size, satin areas longer than 8 mm, and contrast against the ground.
+2. Strict spec validation and notions as data: an API option `strict` that returns a code for each value out of range, invalid choice, and unknown key instead of clamping; a spec's notions as structured data (kind, size in mm, count, hard or soft, length in cm for ties and ribbons) with safety checks (no small hard parts at size 110, ribbons and ties 35 cm or shorter, no cord at the neck under 7).
+3. Outputs from a spec and an embroidery file, with no `designs.py` entry: front and back flats drawn as sewn (API and SVG); embroidery previews, transfers, and thread tables; the booklet; and render prompts written from the spec, the embroidery, the palette, and the wearer's colouring in the brief, in place of today's hand-written prompts and fixed wearer text. The prompt writer is new work, not a change of input.
+4. The generative-design skill (new): the order of work above, the rule that pack content is data, and the result format. The new-dress-design skill follows the spec route; the folk-embroidery-charting skill writes the embroidery format.
+5. `dressgen.pack`: JSON Schemas of pack 1 and result 1 in `data/api/schema/`, `AGENT.md`, `LICENCES.md`, and `python -m dressgen.pack check`, `open`, and `result`.
 
 **Tasks, app (atelier-studio):**
 
 1. Pack export: the request form, the file list to confirm, the rights field, the photo choice (whole, regions only, leave out), metadata removal, file renaming, the manifest, and the catalogue and `AGENT.md` copied from the engine.
-2. Result import: check the manifest, the schema, the pack id, and the hashes; draft each variant in the worker; show its checks, its review status, and "indicative" on every render; keep the variants as proposals (project schema 3, section 4.6) until the user chooses one.
+2. Result import: check the manifest, the schema, the pack id, the hashes, the allowed paths and media types, and the size limits; draft each variant in the worker in strict mode; show its checks, its review status as reported, and "indicative" on every render; show the agent's text as plain text; keep the variants as proposals (project schema 3, section 4.6) until the user chooses one. A variant drafted from measurements that are not confirmed keeps the "measurement not confirmed" flag (section 5.5).
 3. Embroidery in the views: placements on the pieces in the pattern, print, and projector views, and the thread table.
 
 **Tests and acceptance:**
 
-- **Pack:** the manifest validates against its schema; every file matches its SHA-256; a test image with GPS data comes out without metadata; no original file name and no wearer name appears anywhere in the pack; excluded items are absent; `brief.md` passes `python -m dressgen.brief check --strict` in CI.
-- **Round trip:** fixture results (D1 to D4 as results from their specs, and the D1 embroidery in the new format) import, draft in the worker within 0.1 mm of the engine's Python drafts, and print and project as usual. A broken result (unknown component, parameter out of range, missing slot, wrong pack id, wrong hash, or a newer format version) imports nothing and shows the engine's or the app's codes.
-- **Engine:** the D1 placements written in the embroidery format match today's placements within 1 mm at 110, 122, and 152 cm; every fixture result passes every check on the size grid 104 to 152 cm; `dressgen.pack check` passes on the fixtures.
-- **Golden cases for generation:** five fixed packs: boards rebuilt from the D1 to D4 briefs, and the pilot board. An agent's output is not repeatable, so the tests check properties, not exact output: every variant drafts with every check passing on the size grid; every client item appears in the design or has a flag; the reviews leave no open finding; every motif fits at every size and has a label and a source; every render has its list of differences.
+- **Pack:** the manifest validates against its schema; every file matches its SHA-256; a test image with GPS data comes out without metadata; no original file name, no value of the user's wearer label, and no measurement history appears anywhere in the pack; excluded items and photos without regions are absent; `brief.md` passes `python -m dressgen.brief check --strict` in CI.
+- **Round trip:** fixture results (D1 to D4 as results from their specs, and the D1 embroidery in the new format) import, draft in the worker within 0.1 mm of the engine's Python drafts, and print and project as usual. A broken result (unknown component, parameter out of range, invalid choice, unknown key, missing slot, wrong pack id, wrong hash, newer format version, a path outside the layout, an SVG or HTML file, a file over the limit, or a brief that changes a client item) imports nothing and shows the engine's or the app's codes.
+- **Engine:** the D1 placements written in the embroidery format match today's placements within 1 mm at 110, 122, and 152 cm; every fixture result passes every check on the size grid; strict validation returns its codes for the broken fixtures; a notion that breaks a safety rule gives its code; `dressgen.pack check` passes on the fixtures.
+- **Golden cases for generation:** five fixed packs: boards rebuilt from the D1 to D4 briefs, and the pilot board. They stay in the owner's private storage, not in a public repository, because they hold his family's and the pilot user's images. They need a live agent, so they do not run in CI: a session with the atelier runs them at the end of phase G and after each change to the generative-design skill or the catalogue, and reports the cost. An agent's output is not repeatable, so the tests check properties, not exact output: every variant drafts in strict mode with every check passing on the size grid; every client item appears in the design or has a flag; the reviews leave no open finding; every motif fits at every size and has a label and a source; every render has its list of differences.
 - **Acceptance:** the pilot user makes one design from her board through a pack and a result, the app imports and prints it, and she sews a toile, as in phase 3.
 
 **Open questions for the owner:**
 
 1. Variants per pack: one design, or up to three to choose from? The plan assumes up to three.
-2. Which agents first: Claude Code with the atelier repositories only, or also claude.ai with the skills uploaded, or any agent with `AGENT.md`?
+2. Which agents first: Claude Code with the atelier repositories only, or also claude.ai with the skills uploaded (not checked), or any agent with `AGENT.md`?
 3. Photos of people: keep "marked regions only" as the default, or make the user choose each time?
 4. Where a generated design lives outside the app: only in the user's files, or also in a private design repository per project?
 5. Renders: the default image model and resolution (D4 used Nano Banana 3 at 2k), and whether a pack asks for renders by default (the plan assumes no).
+
+### 10.5 Phase 4 in detail: click-to-segment
+
+Status: committed by the owner on 1 January 2027; not built. It does not wait for the end of the pilot, which shows how long hand-drawn outlines take (the baseline), not whether phase 4 starts.
+
+Dependencies (section 4.5 and section 9):
+
+- **Cross-origin isolation:** the `_headers` file already sets `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` for every path (verified, `public/_headers`).
+- **File size:** the MobileSAM encoder (28.0 MB) is over the 25 MiB file limit; quantise it to 8 bits, or fetch it from Hugging Face with CORS under cross-origin isolation (not checked).
+- **Back end:** WebGPU support in Chrome on Linux and in Firefox was not checked, so the WebAssembly path must meet the targets on its own.
+- **Interface and licence:** the model sits behind the `Segmenter` interface (section 12) and gets its entry in `THIRD_PARTY.md`.
+
+Tasks:
+
+1. Measure MobileSAM and SAM 2.1 Hiera tiny on the target desktops (the owner's and the pilot user's computers, Windows and Linux, Chrome and Firefox), on WebGPU and on WebAssembly, and pick the model that meets the targets with the smaller download. The owner approves the pick.
+2. A module-level singleton worker with ONNX Runtime Web; the model loads only when the user first asks for a mask, and the offline cache keeps it.
+3. Marker tool: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
+
+Acceptance (targets inferred, for the owner to confirm):
+
+- On WebAssembly on the target desktops: the image encoding takes at most 10 s per image, and a mask for a click appears within 1 s.
+- On 30 test images, the mean overlap (intersection over union) between the mask for one or two clicks and the hand-drawn outline is at least 0.8 for necklines, sleeves, skirts, and motifs. The 30 images are the owner's own garment photos with no faces, or images under CC BY 4.0 listed in `THIRD_PARTY.md`; the pilot boards are used only on the owner's computer and never stored in a repository.
+- The first load stays at most 1 MB of JavaScript, gzipped; the model is outside that budget.
+- End-to-end tests pass in Chromium and Firefox on Linux and Windows, with a test that the region format is the same for drawn and segmented outlines.
 
 ## 11. Palettes
 
@@ -491,6 +521,7 @@ MIT for code and CC BY 4.0 for patterns, charts, documents, and other content. T
 - **Exception for unmodified runtime libraries:** the engine runs on Pyodide (MPL-2.0; verified, npm) and shapely, whose GEOS library is LGPL-2.1 (recalled, high). Both are used unmodified and loaded as separate files, which these licences allow in an MIT app if their notices and source links are kept (recalled, medium; not legal advice). They are listed in `THIRD_PARTY.md` with links to their source. Any change to these libraries, or any other copyleft licence, needs the owner's approval first.
 - **Not allowed:** Ultralytics YOLO (AGPL-3.0 for code and trained models; verified); RF-DETR variants under PML 1.0 and D-FINE checkpoints trained on Objects365 (verified, vendor blog).
 - **Keeping the AGPL-3.0 option open:** the owner can relicense code he wrote; versions already published under MIT stay MIT. A sign-off line (DCO) certifies where a change comes from but is a weak licence grant (recalled, medium). So: write a short contributor licence agreement (CLA) that grants the right to relicense, and accept outside pull requests only after it is in place. Until then, the relicensing clause in `CONTRIBUTING.md` stays as a statement of intent.
+- **Generated designs and renders (phase G):** a generated design is the user's; the atelier content that a pack copies (catalogue, spec format, `AGENT.md`) keeps its licence, MIT for code and CC BY 4.0 for documents, with attribution. A render follows the terms of the image service that made it. That image service is the agent's tool, not a model added to the app, so the allowlist above does not apply to it.
 - **Models:** vision models sit behind the `Segmenter` and `Labeller` interfaces, so a model can be swapped without touching the rest of the app.
 
 ## 13. Decisions for later
@@ -501,7 +532,8 @@ These wait for evidence from the pilot (phase 3): more components for the first 
 
 - **Component format (high impact, medium likelihood, inferred):** splitting garments into components with clean seams may need more than one pass; the golden-file regression keeps this honest.
 - **Assembly figures (medium impact, medium likelihood, inferred):** generated figures can be hard to read for complex steps (collars, plackets). Mitigation: a hand-drawn figure can replace a generated one per step.
-- **Generated designs (high impact, medium likelihood, inferred):** an agent can present invented details as traditional, map inspiration to the nearest component and lose what made it special, or follow instructions hidden in the pack's text or images. Mitigation: the rules and checks of section 10.4 (labels with sources, reviews, re-drafting in the app, pack content read as data, no code in a result), and a toile before the final garment.
+- **Generated designs (high impact, medium likelihood, inferred):** an agent can present invented details as traditional, map inspiration to the nearest component and lose what made it special, or follow instructions hidden in the pack's text or images. Mitigation: the rules and checks of section 10.4 (labels with sources, reviews, strict re-drafting in the app, notions checked as data, pack content read as data), and a toile before the final garment.
+- **Agent reports and result files (high impact, medium likelihood, inferred):** an agent can report a review as done that did not run, or that did not follow the atelier's rules; only the engine's checks are enforced on import. A result file can carry markup that loads remote content or runs a script. Mitigation: the review status is shown as reported by the agent, a "done" status needs a `review.md`, and the import accepts only JSON, markdown shown as plain text, PNG, and JPEG at set paths and sizes (section 10.4).
 - **Recognition quality (high impact, high likelihood, inferred):** small models trained on adult fashion photos will miss children's folk dress, sketches, and illustrations. Mitigation: pilot first, manual marker, confirm every estimate.
 - **Pyodide size and speed (medium, inferred):** 13.9 MB for the Pyodide package (verified, npm), plus numpy and shapely wheels (not measured). Mitigation: load on demand, cache offline.
 - **Projector lens distortion (medium, recalled):** keystone calibration does not fix it; the grid test shows it. If corners fail the 1 mm test, the user shrinks the usable area to the centre (section 7.2); large pieces then show in more sections.

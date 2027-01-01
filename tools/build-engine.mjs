@@ -2,7 +2,7 @@
 //
 //   public/data/            everything under engine/data/api except strings_en.json (imported from the
 //                           submodule): precomputed chart sizes, meta.json, pack/, and schema/
-//   public/engine/dressgen/ every dressgen/*.py plus the extra files meta.json lists (specs/*.json)
+//   public/engine/dressgen/ the Python files the browser engine needs (meta.json engine_files)
 //   public/engine/manifest.json  engine commit and file list
 //   public/pyodide/         Pyodide core (npm package) and the numpy and shapely wheels (+ dependencies)
 //
@@ -45,14 +45,8 @@ for (const f of fs.readdirSync(dataSrc, { recursive: true })) {
   if (fs.statSync(path.join(dataSrc, rel)).isFile()) copy(path.join(dataSrc, rel), path.join(pub, "data", rel));
 }
 const meta = JSON.parse(fs.readFileSync(path.join(dataSrc, "meta.json"), "utf8"));
-// Copy every dressgen module, not only the ones meta.json lists: a new module
-// (notions.py in engine 8555a1e) must not break the browser engine's imports.
-const engineFiles = [
-  ...new Set([
-    ...meta.engine_files,
-    ...fs.readdirSync(path.join(engineDir, "dressgen")).filter((f) => f.endsWith(".py")),
-  ]),
-];
+// The engine owns this list and tests that it is enough for dressgen.api and dressgen.web.
+const engineFiles = meta.engine_files;
 for (const f of engineFiles) copy(path.join(engineDir, "dressgen", f), path.join(pub, "engine", "dressgen", f));
 let commit = "unknown";
 try {

@@ -83,8 +83,11 @@ function maxDiff(a: unknown, b: unknown, at = ""): number {
 describe("chart sizes", () => {
   it("are served unchanged from the engine", () => {
     if (!fs.existsSync(path.join(PUB, "data"))) return; // `npm run engine` copies them
-    for (const f of fs.readdirSync(DATA).filter((f) => f !== "strings_en.json"))
-      expect(fs.readFileSync(path.join(PUB, "data", f))).toEqual(fs.readFileSync(path.join(DATA, f)));
+    for (const f of fs.readdirSync(DATA, { recursive: true })) {
+      const rel = String(f);
+      if (rel === "strings_en.json" || !fs.statSync(path.join(DATA, rel)).isFile()) continue;
+      expect(fs.readFileSync(path.join(PUB, "data", rel))).toEqual(fs.readFileSync(path.join(DATA, rel)));
+    }
   });
   it("cover every precomputed height for D1 to D4", () => {
     const heights = apiMeta().precomputed;

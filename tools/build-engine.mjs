@@ -1,8 +1,8 @@
 // Copy the engine into public/ so the app can serve it from its own site (plan section 10.1, task 1).
 //
-//   public/data/            precomputed chart sizes in the dressgen.api format (D1-D4 at the heights in meta.json
-//                           "precomputed"), meta.json, and strings_en.json, from engine/data/api
-//   public/engine/dressgen/ the Python files the browser engine needs (meta.json lists them)
+//   public/data/            everything under engine/data/api except strings_en.json (imported from the
+//                           submodule): precomputed chart sizes, meta.json, pack/, and schema/
+//   public/engine/dressgen/ every dressgen/*.py plus the extra files meta.json lists (specs/*.json)
 //   public/engine/manifest.json  engine commit and file list
 //   public/pyodide/         Pyodide core (npm package) and the numpy and shapely wheels (+ dependencies)
 //
@@ -39,10 +39,21 @@ if (!fs.existsSync(path.join(dataSrc, "meta.json")))
   fail("engine/data/api/meta.json not found. Run `git submodule update --init` first.");
 fs.rmSync(path.join(pub, "data"), { recursive: true, force: true });
 fs.rmSync(path.join(pub, "engine"), { recursive: true, force: true });
-for (const f of fs.readdirSync(dataSrc).filter((f) => f.endsWith(".json") && f !== "strings_en.json"))
-  copy(path.join(dataSrc, f), path.join(pub, "data", f));
+for (const f of fs.readdirSync(dataSrc, { recursive: true })) {
+  const rel = String(f);
+  if (rel === "strings_en.json") continue;
+  if (fs.statSync(path.join(dataSrc, rel)).isFile()) copy(path.join(dataSrc, rel), path.join(pub, "data", rel));
+}
 const meta = JSON.parse(fs.readFileSync(path.join(dataSrc, "meta.json"), "utf8"));
-for (const f of meta.engine_files) copy(path.join(engineDir, "dressgen", f), path.join(pub, "engine", "dressgen", f));
+// Copy every dressgen module, not only the ones meta.json lists: a new module
+// (notions.py in engine 8555a1e) must not break the browser engine's imports.
+const engineFiles = [
+  ...new Set([
+    ...meta.engine_files,
+    ...fs.readdirSync(path.join(engineDir, "dressgen")).filter((f) => f.endsWith(".py")),
+  ]),
+];
+for (const f of engineFiles) copy(path.join(engineDir, "dressgen", f), path.join(pub, "engine", "dressgen", f));
 let commit = "unknown";
 try {
   commit = execFileSync("git", ["-C", engineDir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -51,7 +62,7 @@ try {
 }
 fs.writeFileSync(
   path.join(pub, "engine", "manifest.json"),
-  JSON.stringify({ commit, files: meta.engine_files, packages: PACKAGES }, null, 1),
+  JSON.stringify({ commit, files: engineFiles, packages: PACKAGES }, null, 1),
 );
 
 // ---- Pyodide core
@@ -101,7 +112,7 @@ if (!args.has("--no-wheels")) {
 }
 const size = (d) => fs.readdirSync(d).reduce((s, f) => s + fs.statSync(path.join(d, f)).size, 0);
 console.log(
-  `build-engine: engine ${commit.slice(0, 7)}, ${meta.engine_files.length} files; Pyodide ${version}; ` +
+  `build-engine: engine ${commit.slice(0, 7)}, ${engineFiles.length} files; Pyodide ${version}; ` +
     `public/pyodide ${(size(outPy) / 1e6).toFixed(1)} MB; packages ${[...need].join(", ")}` +
     (args.has("--no-wheels") ? " (wheels skipped)" : ""),
 );

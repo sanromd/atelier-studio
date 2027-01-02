@@ -2,6 +2,45 @@
 
 Current state of atelier-studio. The plan is in docs/plan.md; project rules are in CLAUDE.md.
 
+## Handoff (phase 4, click-to-segment; 2 January 2027)
+
+**Goal:** finish plan section 10.5 task 1: serve a real segmenter model for ML selection. Then start phase G (plan section 10.4).
+
+**Status:** the ML selection code is merged (PR 20). The build serves no model: `tools/vision-model.json` has `model: null`, so the switch shows "not available yet". The MPL-2.0 licence rule is merged (PR 21). The owner added huggingface.co and hf.co to Network access; downloads from Hugging Face now work in the cloud environment (verified 2 January 2027).
+
+**Completed work, with evidence:**
+
+- PR 20 (merged, main 27b7ebb): `src/vision/` (types, `mask.ts`, `sam.ts`, `worker.ts`, `ml.ts`), `src/board/MlBar.tsx`, the "Click select" tool in `src/board/MarkerView.tsx`, `tools/build-vision.mjs`, and the fixture model (`tools/make-vision-fixture.mjs`, `tests/fixtures/vision/`). CI green: 116 unit tests, 24 end-to-end tests in Chromium and Firefox on Linux and Windows.
+- PR 21 (merged, main 3abba65): CLAUDE.md allows MPL-2.0 for unmodified bundled libraries (owner's decision).
+- Eigen's licence: MPL-2.0, read in `ThirdPartyNotices.txt` of the onnxruntime 1.31.1 pip wheel, the same release as onnxruntime-web 1.31.1 (verified). The npm package has no notice file.
+- MobileSAM downloaded from huggingface.co/comet3d/mobile-sam-onnx at revision 4b24ff094257737e02352ddb264b6abc9d39dfdf. SHA-256 matches the model card (verified): encoder bee5fb7c94907c8c43677502d4511cd64c58bd9d18038e1735e45f2cf17f4792 (27,982,937 bytes), decoder 20b226be3b52997e60f321bc6f84f415aefa4ef2904dbf0d5e41973db154a6b9 (16,462,477 bytes). Licence Apache-2.0 (model card). Its inputs and outputs match `ModelInfo` in `src/vision/types.ts` (verified with onnx): encoder `image` [1, 3, 1024, 1024] to `embedding`; decoder `embedding` and `points` [prompts, points, 3] to `masks`.
+- 8-bit test quantisation in the cloud (not committed): `quant_pre_process` with `skip_symbolic_shape=True`, then `quantize_dynamic` with `QuantType.QUInt8`. Encoder 10,975,384 bytes; decoder 8,718,893 bytes. Both are under the 25 MiB file limit.
+
+**Failed approaches:** none. The fp32 encoder (27,982,937 bytes) is over the 25 MiB file limit, so it cannot be served as is.
+
+**Open issues:**
+
+- The 8-bit model is not yet checked for speed or for mask agreement with the fp32 model.
+- The real model never ran in a browser. The ONNX Runtime threads start from a blob of the cached glue module (`src/vision/worker.ts`); the end-to-end tests pass this path with the fixture model only.
+- Plan task 1 needs the owner's and the pilot user's computers (Windows and Linux, Chrome and Firefox). The owner's laptop is broken.
+
+**Assumptions:** dynamic 8-bit quantisation keeps the masks close to the fp32 masks (inferred; step 3 checks it). The model files are committed to this repository, about 20 MB in total (inferred choice; GitHub's file limit is 100 MB).
+
+**Next steps:**
+
+1. Make a Python environment with onnxruntime 1.31.1 and onnx: `python3 -m venv /tmp/ortenv && /tmp/ortenv/bin/pip install onnxruntime==1.31.1 onnx`.
+2. Download both files at the pinned revision: `curl -L -o mobile-sam-encoder.onnx https://huggingface.co/comet3d/mobile-sam-onnx/resolve/4b24ff094257737e02352ddb264b6abc9d39dfdf/mobile-sam-encoder.onnx` (the same for `mobile-sam-decoder.onnx`). Check both SHA-256 values above.
+3. Quantise both files as above. Compare the 8-bit and fp32 masks on at least 10 garment images with no faces, one-point and two-point prompts, through `src/vision/sam.ts` and `src/vision/mask.ts` on the Node build of onnxruntime-web (a temporary vitest file works). Record the mean intersection over union with its spread, and the encoder and decoder times with 1 and 4 threads. Target: mean IoU of at least 0.95 against fp32 (inferred). If the encoder fails it, quantise MatMul only (`op_types_to_quantize=["MatMul", "Gemm"]`) and check that it is under 25 MiB.
+4. Commit the two 8-bit files as `vision/models/mobilesam/encoder.onnx` and `decoder.onnx`, with `vision/models/mobilesam/LICENSE` (Apache-2.0) and a README that gives the source revision, the source SHA-256 values, and the quantisation commands.
+5. Put the model in `tools/vision-model.json`: the `ModelInfo` fields of `tests/fixtures/vision/model.json` with `id` "mobilesam-int8", `name` "MobileSAM (8-bit)", `licence` "Apache-2.0", and `files`: `{ "encoder": "vision/models/mobilesam/encoder.onnx", "decoder": "vision/models/mobilesam/decoder.onnx" }`. Run `node tools/build-vision.mjs` and check `src/vision/manifest.json`.
+6. Copy `ThirdPartyNotices.txt` from the onnxruntime 1.31.1 wheel into `vision/onnxruntime-ThirdPartyNotices.txt`. Change `tools/build-vision.mjs` to copy it to `public/vision/` beside the runtime files. Update THIRD_PARTY.md: MobileSAM (Apache-2.0, source link), Eigen MPL-2.0 verified, and the notice file's path.
+7. Update plan section 10.5 (status, measured sizes and speeds) and this handoff. Keep current values only.
+8. Run `npm run lint`, `npx tsc --noEmit`, `npx vitest run`. Ask the code-reviewer agent (model fable) for a review; fix what it finds. Open the PR for the owner's merge; CI runs the end-to-end tests.
+9. After the merge, open the live app in Chrome and Firefox, turn on ML selection, and click on a garment photo with no face. Record the encoding and click times in plan section 10.5. The owner and the pilot user do the same on their computers when the owner has a computer (plan task 1); the owner approves the pick.
+10. Then start phase G (plan section 10.4): the app tasks that need E2 (merged). Keep to the plan; a change of scope goes to docs/plan.md for the owner's review first.
+
+## State
+
 - **Goal:** a web app that turns inspiration into sewing patterns on the folk-dress-atelier engine; children's dresses first.
 - **Status:** milestones 1a (studio core), 1b (studio inspiration), and phase 2 (component library, plan section 10.3) are built. Phase 3, the pilot, started on 1 January 2027: docs/pilot.md is the pilot user's guide, with the seam allowances to confirm before the toile and the feedback form. The app reads the engine through `dressgen.api`: chart heights 104 to 152 cm load as precomputed JSON, own measurements draft in the Pyodide worker, and every engine text is a code rendered through i18next (namespace `engine`). Projects (`src/model/`) live in IndexedDB with image blobs in their own store; the Board view holds images, text items, notes, the manual marker, and other brief lines; the Palette view holds presets, OKLCH harmonies, swatch sampling, contrast, nearest threads, and a colour-vision simulation. A project exports and imports as a `.zip` (project.json, brief.md, brief/) or imports from a brief.md alone. Both views load on first use, outside the first-load budget. Projects are schema 2: they also hold the project's design (an engine spec), the equipment, and the fabric widths; schema-1 projects open with an empty design. The Design view (`src/design/`, loads on first use) edits the spec against `components.json`, checks compatibility at once with the engine's codes, and drafts in the worker 400 ms after each change; the pattern, print, and projector views can draft the project's design. Assembly figures are drawn in `src/design/figure.ts` from the piece geometry.
 - **Phase 4 (click-to-segment, plan section 10.5):** built and tested with a fixture model; no real model is served yet. `src/vision/` holds the Segmenter interface, the mask-to-outline code (`mask.ts`), the model runner (`sam.ts`, the same code in the worker and in Node tests), the vision worker (`worker.ts`, ONNX Runtime Web on WebAssembly, files read from the model cache), and the device setting, model cache, download, host dialog, and tab sync (`ml.ts`). `src/board/MlBar.tsx` is the switch and its progress; the marker's "Click select" tool makes regions with source `segmenter` and status proposed, and the marker has a note field for the whole photo. `npm run engine` and `npm run build` run `tools/build-vision.mjs`, which writes `src/vision/manifest.json` and, when `tools/vision-model.json` names a model, copies the model and the ONNX Runtime files to `public/vision/` with a content hash in each name (today it names none, so no file is served). `tools/make-vision-fixture.mjs` writes the fixture model in `tests/fixtures/vision/` (selects dark areas; tests only); the end-to-end tests inject it through `globalThis.__ATELIER_VISION_MANIFEST__`.

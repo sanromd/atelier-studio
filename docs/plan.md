@@ -498,7 +498,7 @@ Dependencies (section 4.5 and section 9):
 
 Tasks:
 
-1. Measure MobileSAM and SAM 2.1 Hiera tiny on the target desktops (the owner's and the pilot user's computers, Windows and Linux, Chrome and Firefox), on WebAssembly, and pick the model that meets the targets with the smaller download. The owner approves the pick. Then put the 8-bit model files in the repository and their entry in `tools/vision-model.json`; `npm run build` copies them and the ONNX Runtime files to `public/vision/` with a content hash in each name and writes the manifest. Before that, the owner approves the ONNX Runtime licence entry in `THIRD_PARTY.md`.
+1. Measure MobileSAM and SAM 2.1 Hiera tiny on the target desktops (the owner's and the pilot user's computers, Windows and Linux, Chrome and Firefox), on WebAssembly, and pick the model that meets the targets with the smaller download. The owner approves the pick. Then put the 8-bit model files in the repository and their entry in `tools/vision-model.json`; `npm run build` copies them and the ONNX Runtime files to `public/vision/` with a content hash in each name and writes the manifest.
 2. A module-level singleton vision worker with ONNX Runtime Web, created once the model cache is complete, at the first use of the marker tool on a photo with ML selection on.
 3. The ML selection switch and the download at first use (below).
 4. Marker tool with click-to-segment on: a click adds a point, a second kind of click removes an area, and the mask becomes a region outline with source `segmenter` and status proposed; the user confirms, edits, or draws it by hand as today.
@@ -536,7 +536,7 @@ Acceptance (targets inferred, for the owner to confirm):
 
 MIT for code and CC BY 4.0 for patterns, charts, documents, and other content. The option to move to AGPL-3.0 later stays open.
 
-- **Allowlist for what we add:** MIT, BSD, Apache 2.0, and CC BY 4.0, each listed in `THIRD_PARTY.md`. The PSF licence is also allowed for unmodified bundled libraries, such as the CPython standard library inside Pyodide.
+- **Allowlist for what we add:** MIT, BSD, Apache 2.0, and CC BY 4.0, each listed in `THIRD_PARTY.md`. The PSF licence and MPL-2.0 are also allowed for unmodified bundled libraries, such as the CPython standard library inside Pyodide and Eigen inside the ONNX Runtime Web WebAssembly file (owner's decisions).
 - **Exception for unmodified runtime libraries:** the engine runs on Pyodide (MPL-2.0; verified, npm) and shapely, whose GEOS library is LGPL-2.1 (recalled, high). Both are used unmodified and loaded as separate files, which these licences allow in an MIT app if their notices and source links are kept (recalled, medium; not legal advice). They are listed in `THIRD_PARTY.md` with links to their source. Any change to these libraries, or any other copyleft licence, needs the owner's approval first.
 - **Not allowed:** Ultralytics YOLO (AGPL-3.0 for code and trained models; verified); RF-DETR variants under PML 1.0 and D-FINE checkpoints trained on Objects365 (verified, vendor blog).
 - **Keeping the AGPL-3.0 option open:** the owner can relicense code he wrote; versions already published under MIT stay MIT. A sign-off line (DCO) certifies where a change comes from but is a weak licence grant (recalled, medium). So: write a short contributor licence agreement (CLA) that grants the right to relicense, and accept outside pull requests only after it is in place. Until then, the relicensing clause in `CONTRIBUTING.md` stays as a statement of intent.

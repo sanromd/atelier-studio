@@ -9,3 +9,7 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// ML selection at start (plan section 10.5): read the device setting; with the setting off, delete any model cache
+// left. Loaded after the first render, outside the first-load budget; it requests no model file.
+void import("./vision/ml").then((m) => m.initVision());

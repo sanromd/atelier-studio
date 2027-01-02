@@ -1,0 +1,9 @@
+{
+  "runtime": {
+    "name": "onnxruntime-web",
+    "version": "1.31.1",
+    "licence": "MIT"
+  },
+  "model": null,
+  "files": []
+}

@@ -12,10 +12,21 @@ function crc32(d: Uint8Array): number {
 
 type Rgb = [number, number, number];
 
-/** A PNG (8-bit RGB) of w x h pixels: colour `a` on the left, `b` (default `a`) on the right half. */
-export function png(w: number, h: number, a: Rgb, b: Rgb = a): Uint8Array {
+/**
+ * A PNG (8-bit RGB) of w x h pixels: colour `a` on the left, `b` (default `a`) on the right half, then each
+ * rectangle [x0, y0, x1, y1] (pixels) filled with its colour.
+ */
+export function png(
+  w: number,
+  h: number,
+  a: Rgb,
+  b: Rgb = a,
+  rects: [number, number, number, number, Rgb][] = [],
+): Uint8Array {
   const raw = new Uint8Array((w * 3 + 1) * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(x < w / 2 ? a : b, y * (w * 3 + 1) + 1 + x * 3);
+  for (const [x0, y0, x1, y1, c] of rects)
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) raw.set(c, y * (w * 3 + 1) + 1 + x * 3);
   const chunk = (type: string, data: Uint8Array) => {
     const out = new Uint8Array(12 + data.length);
     const v = new DataView(out.buffer);

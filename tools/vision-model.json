@@ -1,0 +1,4 @@
+{
+  "//": "The segmenter the build serves (plan section 10.5). null until the owner approves the pick of task 1; then an object with the ModelInfo fields of src/vision/types.ts and `files`: { encoder, decoder } as paths in this repository.",
+  "model": null
+}

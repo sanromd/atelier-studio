@@ -44,27 +44,44 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
   const [picked, setPicked] = useState<Tool | null>(null);
   const chosen = picked ?? (mlOn ? "segment" : "polygon");
   const tool: Tool = chosen === "segment" && !mlOn ? "polygon" : chosen;
-  const setTool = (x: Tool) => setPicked(x);
   // click select: the points of the element being selected, and its region once the first mask is there
   const [pts, setPts] = useState<PromptPoint[]>([]);
   const [removing, setRemoving] = useState(false);
   const [live, setLive] = useState<string | null>(null);
   const [busy, setBusy] = useState<"encoding" | "selecting" | null>(null);
   const [segMsg, setSegMsg] = useState<string | null>(null);
+  /** Number of the newest selection request; an answer to an older one is dropped. */
   const seq = useRef(0);
   const itemRef = useRef(item);
   const liveRef = useRef(live);
+  /** Finish the element being selected: the next click starts a new one; an answer on its way is dropped. */
+  const newElement = () => {
+    seq.current++;
+    liveRef.current = null;
+    setBusy(null);
+    setPts([]);
+    setLive(null);
+    setSegMsg(null);
+  };
+  /** Drop the element being selected, and its region. */
+  const cancelElement = () => {
+    if (liveRef.current) s.removeRegion(item.id, liveRef.current);
+    newElement();
+  };
+  const undoPoint = () => {
+    if (pts.length <= 1) cancelElement();
+    else setPts((p) => p.slice(0, -1));
+  };
+  /** Another tool ends the element being selected. */
+  const setTool = (x: Tool) => {
+    newElement();
+    setPicked(x);
+  };
   const [draft, setDraft] = useState<Pt[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [lastType, setLastType] = useState<ElementType>("bodice");
   const typeRef = useRef(lastType);
-  // the async selection below reads the newest item, element, and element type through these refs
-  useEffect(() => {
-    itemRef.current = item;
-    liveRef.current = live;
-    typeRef.current = lastType;
-  });
   const pixels = useRef<Pixels | null>(null);
   /** Freehand points as they come in (state updates can lag behind fast pointer moves). */
   const free = useRef<Pt[]>([]);
@@ -121,10 +138,21 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
     setDraft([]);
   }, [draft, finish]);
 
-  // the first use of the marker tool on a photo with ML selection on downloads the model (plan section 10.5)
+  // the async selection below reads the newest item, element, element type, and colour sampler through refs, so
+  // its effect runs only when the points, the tool, or the model phase change
+  const sampleRef = useRef(sampleColour);
   useEffect(() => {
-    if (v.enabled) void initVision().then(() => ensureVision());
-  }, [v.enabled]);
+    itemRef.current = item;
+    liveRef.current = live;
+    typeRef.current = lastType;
+    sampleRef.current = sampleColour;
+  });
+
+  // opening the marker tool on a photo is the first use: with ML selection on, it downloads the model (plan
+  // section 10.5). Turning the switch on here also starts it (MlBar); a change from another tab waits for the next use.
+  useEffect(() => {
+    void initVision().then(() => ensureVision());
+  }, []);
 
   // click select: each change of the points asks the model for the element's outline (the newest answer wins)
   useEffect(() => {
@@ -146,20 +174,21 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
         const it = itemRef.current;
         const confidence = Math.round(r.score * 100) / 100;
         const cur = it.regions.find((x) => x.id === liveRef.current);
+        const store = useProjects.getState();
         if (cur) {
-          s.updateRegion(it.id, cur.id, { points: r.outline, confidence });
-          if (cur.elementType === "colour") void sampleColour({ ...cur, points: r.outline });
+          store.updateRegion(it.id, cur.id, { points: r.outline, confidence });
+          if (cur.elementType === "colour") void sampleRef.current({ ...cur, points: r.outline });
         } else {
           const reg = newRegion(nextRegionNumber(it), "polygon", r.outline);
           reg.elementType = typeRef.current;
           reg.source = "segmenter";
           reg.status = "proposed";
           reg.confidence = confidence;
-          s.addRegion(it.id, reg);
+          store.addRegion(it.id, reg);
           liveRef.current = reg.id;
           setLive(reg.id);
           setSel(reg.id);
-          if (reg.elementType === "colour") void sampleColour(reg);
+          if (reg.elementType === "colour") void sampleRef.current(reg);
         }
       } catch (e) {
         if (n === seq.current) setSegMsg(`failed:${(e as Error).message}`);
@@ -167,27 +196,14 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
         if (n === seq.current) setBusy(null);
       }
     })();
-  }, [pts, tool, v.phase, s, sampleColour]);
+  }, [pts, tool, v.phase]);
 
-  /** Finish the element: the next click starts a new one. */
-  const newElement = useCallback(() => {
-    setPts([]);
-    setLive(null);
-    setSegMsg(null);
-  }, []);
-  /** Drop the element being selected, and its region. */
-  const cancelElement = useCallback(() => {
-    if (liveRef.current) s.removeRegion(itemRef.current.id, liveRef.current);
-    newElement();
-  }, [s, newElement]);
-  const undoPoint = useCallback(() => {
-    if (pts.length <= 1) cancelElement();
-    else setPts((p) => p.slice(0, -1));
-  }, [pts.length, cancelElement]);
-
+  // the key handler is replaced after each render, so it sees the current tool and points
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => undefined);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select");
+    onKey.current = (e: KeyboardEvent) => {
+      // keys typed in a field, or Enter and Space on a button, belong to that control
+      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select, button, dialog");
       if (typing) return;
       if (tool === "segment") {
         if (e.key === "Enter" && pts.length) newElement();
@@ -199,9 +215,12 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
       else if (e.key === "Escape") setDraft([]);
       else if (e.key === "Backspace") setDraft((d) => d.slice(0, -1));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [draft, closePolygon, tool, pts.length, newElement, cancelElement, undoPoint]);
+  });
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 
   const pointer = (e: Konva.KonvaEventObject<Event>): [number, number] | null => {
     const p = e.target.getStage()?.getPointerPosition();

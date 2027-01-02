@@ -16,7 +16,8 @@ const CHANNEL = "atelier-vision";
 
 /** Why ML selection cannot run here: no model in this build, no WebAssembly SIMD, or no model cache. */
 export type Support = "ok" | "noModel" | "noSimd" | "noCache";
-export type Phase = "idle" | "host" | "downloading" | "ready" | "error";
+/** "declined": the user said "Not now" in the host dialog. */
+export type Phase = "idle" | "host" | "declined" | "downloading" | "ready" | "error";
 
 interface Setting {
   enabled: boolean;
@@ -147,14 +148,37 @@ export function setWorkerFactory(f: (() => Promise<WorkerHandle>) | null): void 
 
 let remote: Comlink.Remote<VisionApi> | null = null;
 let handle: WorkerHandle | null = null;
+/** The image being encoded or encoded last; later calls for the same image share it. */
+let encoding: { key: string; done: Promise<number> } | null = null;
+
+/** Time allowed for a new worker to answer its first call: a worker script that fails to load never answers. */
+const START_MS = 30_000;
 
 async function createWorker(): Promise<void> {
   if (remote) return;
-  handle = await makeWorker();
-  remote = Comlink.wrap<VisionApi>(handle.endpoint);
+  const h = await makeWorker();
+  const r = Comlink.wrap<VisionApi>(h.endpoint);
   const m = manifest();
   const threads = useVision.getState().isolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 1)) : 1;
-  await remote.configure(m.files, m.model!, threads, base());
+  const target = h.endpoint as Partial<Worker>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onError = () => {};
+  const failed = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("vision.workerFailed")), START_MS);
+    onError = () => reject(new Error("vision.workerFailed"));
+    target.addEventListener?.("error", onError);
+  });
+  try {
+    await Promise.race([r.configure(m.files, m.model!, threads, base()), failed]);
+  } catch (e) {
+    h.terminate();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    target.removeEventListener?.("error", onError);
+  }
+  handle = h;
+  remote = r;
 }
 
 /** True while a vision worker exists (for tests). */
@@ -164,7 +188,7 @@ function endWorker(): void {
   handle?.terminate();
   handle = null;
   remote = null;
-  encodedKey = "";
+  encoding = null;
 }
 
 // ------------------------------------------------------------------ download
@@ -209,12 +233,11 @@ async function dropStale(): Promise<void> {
   for (const r of await cache.keys()) if (!keep.has(r.url)) await cache.delete(r);
 }
 
-async function download(): Promise<void> {
-  const st = useVision.getState();
-  if (!st.enabled || st.support !== "ok") return;
+async function download(signal: AbortSignal): Promise<void> {
   await dropStale();
   const need = await missing();
   const setting = await readSetting();
+  signal.throwIfAborted();
   const hosts = [...new Set(need.files.filter(foreign).map((f) => hostOf(f.url)))].filter(
     (h) => !setting.hosts.includes(h),
   );
@@ -222,13 +245,16 @@ async function download(): Promise<void> {
     patch({ phase: "host", hosts });
     return;
   }
-  controller = new AbortController();
-  const { signal } = controller;
   if (need.files.length) patch({ phase: "downloading", done: 0, total: totalBytes(need.files), error: null });
   const cache = await caches.open(CACHE_NAME);
   if (need.chunk) await fetchInto(cache, abs(workerUrl), signal, null);
   for (const f of need.files) await fetchInto(cache, abs(f.url), signal, f);
+  signal.throwIfAborted();
   await createWorker();
+  if (signal.aborted) {
+    endWorker();
+    signal.throwIfAborted();
+  }
   patch({ phase: "ready", error: null });
 }
 
@@ -236,27 +262,35 @@ async function download(): Promise<void> {
  * Called when the marker tool opens a photo: with ML selection on, download what is missing (a first use or a
  * download cut short), then create the vision worker. The manual marker works all the while.
  */
-export function ensureVision(): Promise<void> {
+export async function ensureVision(): Promise<void> {
+  // a download that is being stopped ends first, so a quick off and on starts a new one
+  if (running && controller?.signal.aborted) await running;
   const st = useVision.getState();
-  if (!st.loaded || !st.enabled || st.support !== "ok" || st.phase === "host") return Promise.resolve();
-  if (st.phase === "ready" && remote) return Promise.resolve();
-  running ??= download()
+  if (!st.loaded || !st.enabled || st.support !== "ok" || st.phase === "host" || st.phase === "declined") return;
+  if (st.phase === "ready" && remote) return;
+  if (running) return running;
+  const c = new AbortController();
+  controller = c;
+  const run = download(c.signal)
     .catch((e: Error) => {
-      if (e.name === "AbortError" || controller?.signal.aborted) return;
-      patch({ phase: "error", error: e.message.startsWith("vision.") ? e.message : "vision.fetchFailed" });
+      if (c.signal.aborted) return;
+      patch({ phase: "error", error: e.message.startsWith("vision.") ? e.message : "vision.failed" });
     })
     .finally(() => {
-      running = null;
-      controller = null;
+      if (running === run) {
+        running = null;
+        controller = null;
+      }
     });
-  return running;
+  running = run;
+  return run;
 }
 
 /** The user's answer in the host dialog. */
 export async function answerHosts(allow: boolean): Promise<void> {
   const { hosts } = useVision.getState();
   if (!allow) {
-    patch({ phase: "idle", hosts: [] });
+    patch({ phase: "declined", hosts: [] });
     return;
   }
   const s = await readSetting();
@@ -265,10 +299,16 @@ export async function answerHosts(allow: boolean): Promise<void> {
   await ensureVision();
 }
 
+/** After "Not now" in the host dialog: ask again. */
+export function askHostsAgain(): Promise<void> {
+  patch({ phase: "idle" });
+  return ensureVision();
+}
+
 /** Stop a download, end the worker, and empty the model cache. Returns the bytes freed, from the manifest. */
 async function clearModel(): Promise<number> {
   controller?.abort();
-  await running?.catch(() => undefined);
+  await running;
   endWorker();
   if (typeof caches === "undefined") return 0;
   let freed = 0;
@@ -281,68 +321,79 @@ async function clearModel(): Promise<number> {
 
 let channel: BroadcastChannel | null = null;
 
-/** The switch. Off: stop and delete everything. On: download at the next use of the marker tool. */
+/** The switch. Off: stop and delete everything. On: download now (the marker tool is open). */
 export async function setVisionEnabled(on: boolean): Promise<void> {
-  const s = await readSetting();
-  await writeSetting({ ...s, enabled: on });
-  channel?.postMessage({ enabled: on });
+  // the switch shows the new state at once; the setting is saved after
   if (on) patch({ enabled: true, phase: "idle", freed: null, error: null });
   else {
     patch({ enabled: false });
-    const freed = await clearModel();
-    patch({ phase: "idle", done: 0, total: 0, hosts: [], freed });
+    controller?.abort();
   }
+  const s = await readSetting();
+  await writeSetting({ ...s, enabled: on });
+  channel?.postMessage({ enabled: on });
+  if (on) return ensureVision();
+  const freed = await clearModel();
+  patch({ phase: "idle", done: 0, total: 0, hosts: [], freed });
 }
 
 let initing: Promise<void> | null = null;
 
 /** Read the setting and check support at start. Off: delete any cache left. On: drop stale entries. */
 export function initVision(): Promise<void> {
-  initing ??= (async () => {
-    const s = await readSetting();
-    const m = manifest();
-    const support: Support = !m.model ? "noModel" : !hasSimd() ? "noSimd" : !(await cacheWritable()) ? "noCache" : "ok";
-    patch({ enabled: s.enabled, support, loaded: true });
-    if (typeof BroadcastChannel !== "undefined" && !channel) {
-      channel = new BroadcastChannel(CHANNEL);
-      channel.onmessage = (e: MessageEvent<{ enabled: boolean }>) => {
-        if (e.data.enabled) patch({ enabled: true, phase: "idle", freed: null, error: null });
-        else {
-          controller?.abort();
-          endWorker();
-          patch({ enabled: false, phase: "idle", done: 0, total: 0, hosts: [] });
-        }
-      };
-    }
-    if (typeof caches === "undefined") return;
-    if (!s.enabled) {
-      await caches.delete(CACHE_NAME);
-      return;
-    }
-    if (support !== "ok" || !(await caches.has(CACHE_NAME))) return;
-    // An update that changed only the worker chunk: fetch the new chunk now, with no message.
-    await dropStale();
-    const need = await missing();
-    if (!need.files.length && need.chunk) {
-      const c = new AbortController();
-      await fetchInto(await caches.open(CACHE_NAME), abs(workerUrl), c.signal, null).catch(() => undefined);
-    }
-  })();
+  initing ??= start().catch(() => {
+    initing = null;
+  });
   return initing;
 }
 
-// ------------------------------------------------------------------ the Segmenter the marker tool uses
-let encodedKey = "";
+async function start(): Promise<void> {
+  const s = await readSetting();
+  const m = manifest();
+  const support: Support = !m.model ? "noModel" : !hasSimd() ? "noSimd" : !(await cacheWritable()) ? "noCache" : "ok";
+  patch({ enabled: s.enabled, support, loaded: true });
+  if (typeof BroadcastChannel !== "undefined" && !channel) {
+    channel = new BroadcastChannel(CHANNEL);
+    channel.onmessage = (e: MessageEvent<{ enabled: boolean }>) => {
+      // "on" from another tab: download at this tab's next use of the marker tool
+      if (e.data.enabled) patch({ enabled: true, phase: "idle", freed: null, error: null });
+      else {
+        // "off": the other tab empties the cache; this one stops its download and ends its worker
+        patch({ enabled: false, phase: "idle", done: 0, total: 0, hosts: [] });
+        controller?.abort();
+        void (running ?? Promise.resolve()).then(endWorker);
+      }
+    };
+  }
+  if (typeof caches === "undefined") return;
+  if (!s.enabled) {
+    await caches.delete(CACHE_NAME);
+    return;
+  }
+  if (support !== "ok" || !(await caches.has(CACHE_NAME))) return;
+  // An update that changed only the worker chunk: fetch the new chunk now, with no message.
+  await dropStale();
+  const need = await missing();
+  if (!need.files.length && need.chunk) {
+    const c = new AbortController();
+    await fetchInto(await caches.open(CACHE_NAME), abs(workerUrl), c.signal, null).catch(() => undefined);
+  }
+}
 
+// ------------------------------------------------------------------ the Segmenter the marker tool uses
 export const visionSegmenter: Segmenter = {
   async prepare(key, image) {
     await ensureVision();
-    if (!remote) throw new Error("vision.notReady");
-    if (encodedKey === key) return 0;
-    const bmp = await createImageBitmap(image);
-    const ms = await remote.encode(key, Comlink.transfer(bmp, [bmp]));
-    encodedKey = key;
-    return ms;
+    const r = remote;
+    if (!r) throw new Error("vision.notReady");
+    if (encoding?.key !== key) {
+      const done = createImageBitmap(image).then((bmp) => r.encode(key, Comlink.transfer(bmp, [bmp])));
+      encoding = { key, done };
+      done.catch(() => {
+        if (encoding?.done === done) encoding = null;
+      });
+    }
+    return encoding.done;
   },
   async segment(key: string, points: PromptPoint[]): Promise<SegmentResult | null> {
     if (!remote) throw new Error("vision.notReady");

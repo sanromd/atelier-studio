@@ -246,16 +246,48 @@ describe("ML selection", () => {
     expect(await mem.has("atelier-vision")).toBe(false);
     expect(ml.useVision.getState().freed).toBe(6100);
 
-    // on again, then off during a download
-    await ml.setVisionEnabled(true);
+    // on again (the marker is open, so it downloads at once), then off during the download
     hold = (u) => u.endsWith("enc.onnx");
-    const dl = ml.ensureVision();
+    const dl = ml.setVisionEnabled(true);
     await vi.waitFor(() => expect(ml.useVision.getState().phase).toBe("downloading"));
     await vi.waitFor(() => expect(requests.filter((u) => u.endsWith("enc.onnx")).length).toBe(2));
     await ml.setVisionEnabled(false);
     await dl;
     expect(await mem.has("atelier-vision")).toBe(false);
     expect(ml.useVision.getState().phase).toBe("idle");
+  });
+
+  it("turning it off right after the download starts stops it at once", async () => {
+    hold = () => true;
+    const ml = await load();
+    await ml.initVision();
+    const dl = ml.ensureVision();
+    const off = ml.setVisionEnabled(false);
+    expect(ml.useVision.getState().enabled).toBe(false); // the switch shows off at once
+    await Promise.all([dl, off]);
+    expect(await mem.has("atelier-vision")).toBe(false);
+    expect(ml.workerRunning()).toBe(false);
+    expect(ml.useVision.getState().phase).toBe("idle");
+  });
+
+  it("a worker that never answers fails the start with a retry, instead of hanging", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const ml = await load();
+      ml.setWorkerFactory(async () => {
+        const { port1 } = new MessageChannel();
+        return { endpoint: port1, terminate: () => port1.close() };
+      });
+      await ml.initVision();
+      const dl = ml.ensureVision();
+      await vi.waitFor(() => expect(requests.length).toBeGreaterThan(4));
+      await vi.advanceTimersByTimeAsync(31_000);
+      await dl;
+      expect(ml.useVision.getState()).toMatchObject({ phase: "error", error: "vision.workerFailed" });
+      expect(ml.workerRunning()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the setting across a reload, outside the project store, and deletes a cache left while it reads off", async () => {
@@ -330,8 +362,11 @@ describe("ML selection", () => {
     expect(ml.useVision.getState().hosts).toEqual(["https://models.example.org"]);
     expect(requests).toEqual([]);
     await ml.answerHosts(false);
-    expect(requests).toEqual([]);
+    expect(ml.useVision.getState().phase).toBe("declined");
     await ml.ensureVision();
+    expect(requests).toEqual([]);
+    await ml.askHostsAgain();
+    expect(ml.useVision.getState().phase).toBe("host");
     await ml.answerHosts(true);
     expect(requests).toContain(other);
     expect(ml.useVision.getState().phase).toBe("ready");

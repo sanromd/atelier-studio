@@ -536,7 +536,7 @@
     "ready": "ML selection: ready",
     "off": "ML selection is off. The manual marker works as before.",
     "freed": "ML selection is off; {{mb}} MB freed on this computer.",
-    "error": "ML selection: the download failed ({{reason}}). The manual marker still works.",
+    "error": "ML selection stopped ({{reason}}). The manual marker still works.",
     "retry": "Try again",
     "slow": "This page runs the model on one thread, so a selection is slower.",
     "noModel": "ML selection is not available yet: this version of the app has no model.",
@@ -552,7 +552,10 @@
       "notCached": "a file is missing from the model cache",
       "notReady": "the model is not ready",
       "notEncoded": "the photo is not read yet",
-      "other": "an error in the model"
-    }
+      "other": "an error in the model",
+      "workerFailed": "the model did not start"
+    },
+    "declined": "ML selection is waiting: the files are on another site, and you chose not to download them.",
+    "askAgain": "Ask again"
   }
 }

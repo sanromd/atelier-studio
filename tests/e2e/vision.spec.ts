@@ -14,13 +14,23 @@ const enc = fs.readFileSync(`${FIX}/encoder.onnx`);
 const dec = fs.readFileSync(`${FIX}/decoder.onnx`);
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const OTHER = "https://models.example.test";
+// the ONNX Runtime files of the installed package (the build copies them only when it has a model)
+const ORT = "node_modules/onnxruntime-web/dist";
+const mjs = fs.readFileSync(`${ORT}/ort-wasm-simd-threaded.mjs`);
+const wasm = fs.readFileSync(`${ORT}/ort-wasm-simd-threaded.wasm`);
 
 function fixtureManifest(decoderHost = "") {
   return {
     runtime: bundled.runtime,
     model: info,
     files: [
-      ...bundled.files,
+      { key: "runtime-mjs", url: "/vision-fixture/ort-wasm-simd-threaded.mjs", bytes: mjs.length, sha256: sha(mjs) },
+      {
+        key: "runtime-wasm",
+        url: "/vision-fixture/ort-wasm-simd-threaded.wasm",
+        bytes: wasm.length,
+        sha256: sha(wasm),
+      },
       { key: "encoder", url: "/vision-fixture/encoder.onnx", bytes: enc.length, sha256: sha(enc) },
       { key: "decoder", url: `${decoderHost}/vision-fixture/decoder.onnx`, bytes: dec.length, sha256: sha(dec) },
     ],
@@ -40,19 +50,21 @@ async function setup(context: BrowserContext, decoderHost = "", gate?: Promise<v
   await context.addInitScript((mf) => {
     (globalThis as Record<string, unknown>).__ATELIER_VISION_MANIFEST__ = mf;
   }, m);
-  const serve = (body: Buffer) => (route: import("@playwright/test").Route) =>
-    route.fulfill({
-      body,
-      contentType: "application/octet-stream",
-      headers: { "Cross-Origin-Resource-Policy": "cross-origin", "Access-Control-Allow-Origin": "*" },
-    });
+  const serve =
+    (body: Buffer, contentType = "application/octet-stream") =>
+    (route: import("@playwright/test").Route) =>
+      route.fulfill({
+        body,
+        contentType,
+        headers: { "Cross-Origin-Resource-Policy": "cross-origin", "Access-Control-Allow-Origin": "*" },
+      });
   await context.route("**/vision-fixture/encoder.onnx", serve(enc));
   await context.route("**/vision-fixture/decoder.onnx", serve(dec));
-  if (gate)
-    await context.route("**/vision/ort-wasm-simd-threaded.*.wasm", async (route) => {
-      await gate;
-      await route.continue();
-    });
+  await context.route("**/vision-fixture/ort-wasm-simd-threaded.mjs", serve(mjs, "text/javascript"));
+  await context.route("**/vision-fixture/ort-wasm-simd-threaded.wasm", async (route) => {
+    await gate;
+    await serve(wasm, "application/wasm")(route);
+  });
   return m;
 }
 
@@ -87,6 +99,7 @@ async function openMarker(page: Page, i = 0) {
 
 /** Click at a fraction of the 400 x 200 photo, as the marker places it (20 px margin, height 640). */
 async function clickPhoto(page: Page, fx: number, fy: number, modifiers: "Shift"[] = []) {
+  await page.getByTestId("marker-stage").scrollIntoViewIfNeeded();
   const box = (await page.getByTestId("marker-stage").boundingBox())!;
   const k = Math.min((box.width - 40) / 400, (640 - 40) / 200);
   const ox = (box.width - 400 * k) / 2;
@@ -215,7 +228,7 @@ test("ML selection: download at first use, two elements with notes, offline use,
   for (const [x, y] of [
     [0.1, 0.9],
     [0.2, 0.9],
-    [0.15, 0.99],
+    [0.15, 0.97],
   ])
     await clickPhoto(page, x, y);
   await page.getByTestId("marker-close").click();

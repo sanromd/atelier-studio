@@ -7,7 +7,8 @@
 //
 // The content hash in each name makes every file immutable: a changed file gets a new address, so the app's model
 // cache sees a changed manifest entry. Only the plain WebAssembly build is served: the WebGPU builds are over the
-// 25 MiB file limit of the host.
+// 25 MiB file limit of the host. With no model (model: null), nothing is copied and the manifest lists no file:
+// the runtime is served only with a model that needs it.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -38,12 +39,11 @@ function add(key, src, stem) {
 
 const ortDir = path.join(root, "node_modules", "onnxruntime-web");
 const ort = JSON.parse(fs.readFileSync(path.join(ortDir, "package.json"), "utf8"));
-add("runtime-mjs", path.join(ortDir, "dist", "ort-wasm-simd-threaded.mjs"), "ort-wasm-simd-threaded");
-add("runtime-wasm", path.join(ortDir, "dist", "ort-wasm-simd-threaded.wasm"), "ort-wasm-simd-threaded");
-
 const cfg = JSON.parse(fs.readFileSync(path.join(root, "tools", "vision-model.json"), "utf8"));
 let model = null;
 if (cfg.model) {
+  add("runtime-mjs", path.join(ortDir, "dist", "ort-wasm-simd-threaded.mjs"), "ort-wasm-simd-threaded");
+  add("runtime-wasm", path.join(ortDir, "dist", "ort-wasm-simd-threaded.wasm"), "ort-wasm-simd-threaded");
   const { files: src, ...info } = cfg.model;
   for (const k of ["id", "name", "licence", "side", "mean", "std", "grid", "masks", "io"])
     if (info[k] === undefined) fail(`tools/vision-model.json: model.${k} is missing`);

@@ -35,14 +35,14 @@ The PSF licence is on the allowlist in CLAUDE.md for unmodified bundled librarie
 
 ## Vision runtime (ML selection, loaded as separate files, unmodified)
 
-ML selection (plan section 10.5) runs a segmenter in a Web Worker on ONNX Runtime Web. `tools/build-vision.mjs` copies these files from the npm package into `public/vision/` without changes. The app downloads them only at the first use of the marker tool on a photo with ML selection on.
+ML selection (plan section 10.5) runs a segmenter in a Web Worker on ONNX Runtime Web. The vision worker bundles `ort.wasm.min.mjs`. When `tools/vision-model.json` names a model, `tools/build-vision.mjs` copies the other two files from the npm package into `public/vision/` without changes; today it names none, so they are not served. The app downloads them only at the first use of the marker tool on a photo with ML selection on.
 
 | Component | Licence | Source |
 |---|---|---|
 | onnxruntime-web 1.31.1 (`ort.wasm.min.mjs` in the vision worker, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`) | MIT (verified, npm) | https://github.com/microsoft/onnxruntime |
 | Libraries compiled into `ort-wasm-simd-threaded.wasm`, among them Eigen (MPL-2.0; recalled), abseil (Apache 2.0; recalled), and XNNPACK (BSD-3-Clause; recalled) | see the project's ThirdPartyNotices.txt | https://github.com/microsoft/onnxruntime |
 
-The npm package ships no notice file, so the list of compiled-in libraries is read from the strings in the file and from memory, not from the package. Eigen's MPL-2.0 is a copyleft licence outside the CLAUDE.md exception; this entry waits for the owner's approval.
+The npm package ships no notice file, so the list of compiled-in libraries is read from the strings in the file and from memory, not from the package. Eigen's MPL-2.0 is a copyleft licence outside the CLAUDE.md exception; the owner approves this entry, and the ONNX Runtime notice file is added beside the served files, before a model is added.
 
 No model is served yet (plan section 10.5, task 1). The test fixture in `tests/fixtures/vision/` is written by `tools/make-vision-fixture.mjs` in this repository (MIT) and is not shipped.
 

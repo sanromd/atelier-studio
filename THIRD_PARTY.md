@@ -33,18 +33,19 @@ The pattern engine (folk-dress-atelier, MIT for code) runs in a Web Worker on Py
 
 The PSF licence and MPL-2.0 are on the allowlist in CLAUDE.md for unmodified bundled libraries.
 
-## Vision runtime (ML selection, loaded as separate files, unmodified)
+## Vision runtime and model (ML selection, loaded as separate files)
 
-ML selection (plan section 10.5) runs a segmenter in a Web Worker on ONNX Runtime Web. The vision worker bundles `ort.wasm.min.mjs`. When `tools/vision-model.json` names a model, `tools/build-vision.mjs` copies the other two files from the npm package into `public/vision/` without changes; today it names none, so they are not served. The app downloads them only at the first use of the marker tool on a photo with ML selection on.
+ML selection (plan section 10.5) runs a segmenter in a Web Worker on ONNX Runtime Web. The vision worker bundles `ort.wasm.min.mjs`. `tools/build-vision.mjs` copies the other runtime files from the npm package, unmodified, and the model files from `vision/models/` into `public/vision/`, with the licence notices beside them. The app downloads them only at the first use of the marker tool on a photo with ML selection on.
 
 | Component | Licence | Source |
 |---|---|---|
-| onnxruntime-web 1.31.1 (`ort.wasm.min.mjs` in the vision worker, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`) | MIT (verified, npm) | https://github.com/microsoft/onnxruntime |
-| Libraries compiled into `ort-wasm-simd-threaded.wasm`, among them Eigen (MPL-2.0; recalled), abseil (Apache 2.0; recalled), and XNNPACK (BSD-3-Clause; recalled) | see the project's ThirdPartyNotices.txt | https://github.com/microsoft/onnxruntime |
+| onnxruntime-web 1.31.1 (`ort.wasm.min.mjs` in the vision worker, `ort-wasm-simd-threaded.mjs`, `ort-wasm-simd-threaded.wasm`), unmodified | MIT (verified, npm; `vision/onnxruntime-LICENSE.txt`) | https://github.com/microsoft/onnxruntime |
+| Libraries compiled into `ort-wasm-simd-threaded.wasm`, among them Eigen (MPL-2.0), abseil (Apache 2.0), and XNNPACK (BSD-3-Clause) | as listed in `vision/onnxruntime-ThirdPartyNotices.txt` (verified) | https://github.com/microsoft/onnxruntime |
+| MobileSAM, ONNX export (comet3d/mobile-sam-onnx, revision 4b24ff09), encoder quantised to 8 bits in its MatMul and Gemm weights, decoder unchanged | Apache-2.0 (verified, model card; `vision/models/mobilesam/LICENSE`) | https://huggingface.co/comet3d/mobile-sam-onnx, https://github.com/ChaoningZhang/MobileSAM |
 
-The npm package ships no notice file, so the list of compiled-in libraries is read from the strings in the file and from memory, not from the package. MPL-2.0 (Eigen) is allowed for unmodified bundled libraries (CLAUDE.md). The ONNX Runtime notice file goes beside the served files when a model is added.
+The npm package ships no notice file, so `vision/onnxruntime-ThirdPartyNotices.txt` and `vision/onnxruntime-LICENSE.txt` are copied from the onnxruntime 1.31.1 Python wheel, the same release. MPL-2.0 (Eigen) is allowed for unmodified bundled libraries (CLAUDE.md). The quantised encoder is a modified form of MobileSAM, which Apache-2.0 allows with notice of the change; `vision/models/mobilesam/README.md` states the change.
 
-No model is served yet (plan section 10.5, task 1). The test fixture in `tests/fixtures/vision/` is written by `tools/make-vision-fixture.mjs` in this repository (MIT) and is not shipped.
+The test fixture in `tests/fixtures/vision/` is written by `tools/make-vision-fixture.mjs` in this repository (MIT) and is not shipped.
 
 ## Fonts
 

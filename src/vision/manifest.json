@@ -4,6 +4,54 @@
     "version": "1.31.1",
     "licence": "MIT"
   },
-  "model": null,
-  "files": []
+  "model": {
+    "id": "mobilesam-int8",
+    "name": "MobileSAM (8-bit encoder)",
+    "licence": "Apache-2.0",
+    "side": 1024,
+    "mean": [
+      123.675,
+      116.28,
+      103.53
+    ],
+    "std": [
+      58.395,
+      57.12,
+      57.375
+    ],
+    "grid": 256,
+    "masks": 4,
+    "io": {
+      "image": "image",
+      "embedding": "embedding",
+      "points": "points",
+      "masks": "masks"
+    }
+  },
+  "files": [
+    {
+      "key": "runtime-mjs",
+      "url": "/vision/ort-wasm-simd-threaded.30ed0b5cd118.mjs",
+      "bytes": 24738,
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+    },
+    {
+      "key": "runtime-wasm",
+      "url": "/vision/ort-wasm-simd-threaded.4b884c203b0f.wasm",
+      "bytes": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    },
+    {
+      "key": "encoder",
+      "url": "/vision/mobilesam-int8-encoder.06d4ef65b0d0.onnx",
+      "bytes": 14034799,
+      "sha256": "06d4ef65b0d0810d0a37d80e12041c8153849e164ca426207a2fca25334756e0"
+    },
+    {
+      "key": "decoder",
+      "url": "/vision/mobilesam-int8-decoder.20b226be3b52.onnx",
+      "bytes": 16462477,
+      "sha256": "20b226be3b52997e60f321bc6f84f415aefa4ef2904dbf0d5e41973db154a6b9"
+    }
+  ]
 }

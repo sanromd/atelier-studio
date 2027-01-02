@@ -6,9 +6,9 @@ import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { strFromU8, unzipSync, zipSync } from "fflate";
 import { png } from "../png";
-import bundled from "../../src/vision/manifest.json";
 
 const FIX = "tests/fixtures/vision";
+const bundled = JSON.parse(fs.readFileSync("src/vision/manifest.json", "utf8"));
 const info = JSON.parse(fs.readFileSync(`${FIX}/model.json`, "utf8"));
 const enc = fs.readFileSync(`${FIX}/encoder.onnx`);
 const dec = fs.readFileSync(`${FIX}/decoder.onnx`);

@@ -158,3 +158,28 @@ describe("fixture model on ONNX Runtime", async () => {
     expect(await sam.segment("a", [{ at: [0.25, 0.5], add: false }])).toBeNull();
   });
 });
+
+describe("served model (vision/models/mobilesam) on ONNX Runtime", async () => {
+  const cfg = JSON.parse(fs.readFileSync("tools/vision-model.json", "utf8")).model as ModelInfo & {
+    files: { encoder: string; decoder: string };
+  };
+  const enc = await ort.InferenceSession.create(cfg.files.encoder);
+  const dec = await ort.InferenceSession.create(cfg.files.decoder);
+  const sam = new SamModel(ort, enc, dec, cfg);
+
+  it("selects a dark square on a light ground with one click", async () => {
+    // 1024 x 768 picture, dark square [300, 200, 700, 600]
+    await sam.encode("sq", picture(1024, 768, [[300, 200, 700, 600]]));
+    const r = (await sam.segment("sq", [{ at: [0.5, 0.52], add: true }]))!;
+    expect(r).not.toBeNull();
+    const xs = r.outline.map((p) => p[0]);
+    const ys = r.outline.map((p) => p[1]);
+    expect(Math.min(...xs)).toBeCloseTo(300 / 1024, 1);
+    expect(Math.max(...xs)).toBeCloseTo(700 / 1024, 1);
+    expect(Math.min(...ys)).toBeCloseTo(200 / 768, 1);
+    expect(Math.max(...ys)).toBeCloseTo(600 / 768, 1);
+    // the square is 0.203 of the picture
+    expect(r.area).toBeGreaterThan(0.17);
+    expect(r.area).toBeLessThan(0.23);
+  });
+});

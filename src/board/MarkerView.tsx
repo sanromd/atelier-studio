@@ -1,8 +1,10 @@
-// Manual marker (plan section 9, stage A): the user outlines a part of an image with a polygon or a freehand
-// lasso, and gives it an element type and a note. Points are stored as fractions of the image size.
+// Marker (plan section 9): the user outlines a part of an image with a polygon or a freehand lasso (stage A), or,
+// with ML selection on, selects it with clicks (stage B, section 10.5), and gives it an element type and a note.
+// A selected element is a region like a drawn one, with source "segmenter" and status proposed until confirmed.
+// Points are stored as fractions of the image size.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Group, Image as KImage, Layer, Line, Stage, Text } from "react-konva";
+import { Circle, Group, Image as KImage, Layer, Line, Stage, Text } from "react-konva";
 import type Konva from "konva";
 import { getStroke } from "perfect-freehand";
 import type { Pt } from "../engine/types";
@@ -20,6 +22,12 @@ import {
 import { centroid } from "../pattern/geometry";
 import { useBlobImage } from "./useBlobImage";
 import { loadPixels, meanHex, pixelList, polyArea, simplify, simplifyClosed, type Pixels } from "./pixels";
+import { MlBar } from "./MlBar";
+import { reasonText } from "./visionText";
+import { ensureVision, initVision, useVision, visionSegmenter } from "../vision/ml";
+import type { PromptPoint } from "../vision/types";
+
+type Tool = "segment" | "polygon" | "freehand";
 
 const HEIGHT = 640;
 const CLOSE_PX = 10;
@@ -30,11 +38,33 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
   const img = useBlobImage(item.image!.id);
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
-  const [tool, setTool] = useState<"polygon" | "freehand">("polygon");
+  const v = useVision();
+  const mlOn = v.loaded && v.enabled && v.support === "ok";
+  // the tool the user picked; before that, click select when ML selection is on
+  const [picked, setPicked] = useState<Tool | null>(null);
+  const chosen = picked ?? (mlOn ? "segment" : "polygon");
+  const tool: Tool = chosen === "segment" && !mlOn ? "polygon" : chosen;
+  const setTool = (x: Tool) => setPicked(x);
+  // click select: the points of the element being selected, and its region once the first mask is there
+  const [pts, setPts] = useState<PromptPoint[]>([]);
+  const [removing, setRemoving] = useState(false);
+  const [live, setLive] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"encoding" | "selecting" | null>(null);
+  const [segMsg, setSegMsg] = useState<string | null>(null);
+  const seq = useRef(0);
+  const itemRef = useRef(item);
+  const liveRef = useRef(live);
   const [draft, setDraft] = useState<Pt[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [lastType, setLastType] = useState<ElementType>("bodice");
+  const typeRef = useRef(lastType);
+  // the async selection below reads the newest item, element, and element type through these refs
+  useEffect(() => {
+    itemRef.current = item;
+    liveRef.current = live;
+    typeRef.current = lastType;
+  });
   const pixels = useRef<Pixels | null>(null);
   /** Freehand points as they come in (state updates can lag behind fast pointer moves). */
   const free = useRef<Pt[]>([]);
@@ -91,17 +121,87 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
     setDraft([]);
   }, [draft, finish]);
 
+  // the first use of the marker tool on a photo with ML selection on downloads the model (plan section 10.5)
+  useEffect(() => {
+    if (v.enabled) void initVision().then(() => ensureVision());
+  }, [v.enabled]);
+
+  // click select: each change of the points asks the model for the element's outline (the newest answer wins)
+  useEffect(() => {
+    if (tool !== "segment" || v.phase !== "ready" || !pts.some((p) => p.add)) return;
+    const n = ++seq.current;
+    const key = itemRef.current.image!.id;
+    void (async () => {
+      try {
+        setBusy("encoding");
+        const blob = await images.get(key);
+        if (!blob) throw new Error("vision.notEncoded");
+        await visionSegmenter.prepare(key, blob);
+        if (n !== seq.current) return;
+        setBusy("selecting");
+        const r = await visionSegmenter.segment(key, pts);
+        if (n !== seq.current) return;
+        if (!r) return setSegMsg("marker.nothing");
+        setSegMsg(null);
+        const it = itemRef.current;
+        const confidence = Math.round(r.score * 100) / 100;
+        const cur = it.regions.find((x) => x.id === liveRef.current);
+        if (cur) {
+          s.updateRegion(it.id, cur.id, { points: r.outline, confidence });
+          if (cur.elementType === "colour") void sampleColour({ ...cur, points: r.outline });
+        } else {
+          const reg = newRegion(nextRegionNumber(it), "polygon", r.outline);
+          reg.elementType = typeRef.current;
+          reg.source = "segmenter";
+          reg.status = "proposed";
+          reg.confidence = confidence;
+          s.addRegion(it.id, reg);
+          liveRef.current = reg.id;
+          setLive(reg.id);
+          setSel(reg.id);
+          if (reg.elementType === "colour") void sampleColour(reg);
+        }
+      } catch (e) {
+        if (n === seq.current) setSegMsg(`failed:${(e as Error).message}`);
+      } finally {
+        if (n === seq.current) setBusy(null);
+      }
+    })();
+  }, [pts, tool, v.phase, s, sampleColour]);
+
+  /** Finish the element: the next click starts a new one. */
+  const newElement = useCallback(() => {
+    setPts([]);
+    setLive(null);
+    setSegMsg(null);
+  }, []);
+  /** Drop the element being selected, and its region. */
+  const cancelElement = useCallback(() => {
+    if (liveRef.current) s.removeRegion(itemRef.current.id, liveRef.current);
+    newElement();
+  }, [s, newElement]);
+  const undoPoint = useCallback(() => {
+    if (pts.length <= 1) cancelElement();
+    else setPts((p) => p.slice(0, -1));
+  }, [pts.length, cancelElement]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select");
       if (typing) return;
+      if (tool === "segment") {
+        if (e.key === "Enter" && pts.length) newElement();
+        else if (e.key === "Escape" && pts.length) cancelElement();
+        else if (e.key === "Backspace" && pts.length) undoPoint();
+        return;
+      }
       if (e.key === "Enter" && draft.length >= 3) closePolygon();
       else if (e.key === "Escape") setDraft([]);
       else if (e.key === "Backspace") setDraft((d) => d.slice(0, -1));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [draft, closePolygon]);
+  }, [draft, closePolygon, tool, pts.length, newElement, cancelElement, undoPoint]);
 
   const pointer = (e: Konva.KonvaEventObject<Event>): [number, number] | null => {
     const p = e.target.getStage()?.getPointerPosition();
@@ -116,8 +216,19 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
       <div className="board-main">
         <div className="row toolbar">
           <strong>{t("marker.title", { name: item.image!.name })}</strong>
+          {mlOn && (
+            <button
+              className={tool === "segment" ? "tab on" : "tab"}
+              aria-pressed={tool === "segment"}
+              onClick={() => setTool("segment")}
+              data-testid="marker-tool-segment"
+            >
+              {t("marker.segment")}
+            </button>
+          )}
           <button
             className={tool === "polygon" ? "tab on" : "tab"}
+            aria-pressed={tool === "polygon"}
             onClick={() => setTool("polygon")}
             data-testid="marker-tool-polygon"
           >
@@ -125,24 +236,58 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
           </button>
           <button
             className={tool === "freehand" ? "tab on" : "tab"}
+            aria-pressed={tool === "freehand"}
             onClick={() => setTool("freehand")}
             data-testid="marker-tool-freehand"
           >
             {t("marker.freehand")}
           </button>
-          <button disabled={draft.length < 3} onClick={closePolygon} data-testid="marker-close">
-            {t("marker.close")}
-          </button>
-          <button disabled={!draft.length} onClick={() => setDraft((d) => d.slice(0, -1))}>
-            {t("marker.undo")}
-          </button>
-          <button disabled={!draft.length} onClick={() => setDraft([])}>
-            {t("marker.cancel")}
-          </button>
+          {tool === "segment" ? (
+            <>
+              <button
+                className={removing ? "tab" : "tab on"}
+                aria-pressed={!removing}
+                onClick={() => setRemoving(false)}
+                data-testid="marker-add-area"
+              >
+                {t("marker.addArea")}
+              </button>
+              <button
+                className={removing ? "tab on" : "tab"}
+                aria-pressed={removing}
+                onClick={() => setRemoving(true)}
+                data-testid="marker-remove-area"
+              >
+                {t("marker.removeArea")}
+              </button>
+              <button disabled={!pts.length} onClick={newElement} data-testid="marker-new-element">
+                {t("marker.newElement")}
+              </button>
+              <button disabled={!pts.length} onClick={undoPoint} data-testid="marker-undo-point">
+                {t("marker.undoPoint")}
+              </button>
+              <button disabled={!pts.length} onClick={cancelElement} data-testid="marker-cancel-element">
+                {t("marker.cancelElement")}
+              </button>
+            </>
+          ) : (
+            <>
+              <button disabled={draft.length < 3} onClick={closePolygon} data-testid="marker-close">
+                {t("marker.close")}
+              </button>
+              <button disabled={!draft.length} onClick={() => setDraft((d) => d.slice(0, -1))}>
+                {t("marker.undo")}
+              </button>
+              <button disabled={!draft.length} onClick={() => setDraft([])}>
+                {t("marker.cancel")}
+              </button>
+            </>
+          )}
           <button onClick={onDone} data-testid="marker-done">
             {t("marker.done")}
           </button>
         </div>
+        <MlBar />
         <div ref={wrap} className="stagewrap marker-stage" data-testid="marker-stage">
           <Stage
             width={width}
@@ -170,6 +315,11 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
             }}
             onClick={(e) => {
               const p = pointer(e);
+              if (p && tool === "segment") {
+                const shift = (e.evt as MouseEvent).shiftKey;
+                setPts((q) => [...q, { at: toFrac(...p), add: removing === shift }]);
+                return;
+              }
               if (!p || tool !== "polygon") return;
               if (draft.length >= 3) {
                 const [fx, fy] = toPx(draft[0]);
@@ -219,15 +369,66 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
                     />
                   );
                 })}
+              {tool === "segment" &&
+                pts.map((q, i) => {
+                  const [x, y] = toPx(q.at);
+                  return (
+                    <Group key={i} listening={false}>
+                      <Circle
+                        x={x}
+                        y={y}
+                        radius={7}
+                        fill={q.add ? "#1c6b31" : "#a51d2d"}
+                        stroke="#fff"
+                        strokeWidth={2}
+                      />
+                      <Line
+                        points={q.add ? [x - 4, y, x + 4, y, x, y, x, y - 4, x, y + 4] : [x - 4, y, x + 4, y]}
+                        stroke="#fff"
+                        strokeWidth={2}
+                      />
+                    </Group>
+                  );
+                })}
               {tool === "freehand" && draft.length > 1 && (
                 <Line points={freehandOutline(draft)} closed fill="#d42a36" listening={false} />
               )}
             </Layer>
           </Stage>
         </div>
-        <p className="hint">{t(tool === "polygon" ? "marker.hintPolygon" : "marker.hintFreehand")}</p>
+        <p className="hint">
+          {t(
+            tool === "segment"
+              ? "marker.hintSegment"
+              : tool === "polygon"
+                ? "marker.hintPolygon"
+                : "marker.hintFreehand",
+          )}
+        </p>
+        {tool === "segment" && (
+          <p role="status" aria-live="polite" className="hint" data-testid="segment-status">
+            {busy
+              ? t(busy === "encoding" ? "marker.encoding" : "marker.selecting")
+              : pts.length && v.phase !== "ready"
+                ? t("marker.waiting")
+                : segMsg?.startsWith("failed:")
+                  ? t("marker.segmentFailed", { reason: reasonText(t, segMsg.slice(7)) })
+                  : segMsg
+                    ? t(segMsg)
+                    : null}
+          </p>
+        )}
       </div>
       <aside className="board-side">
+        <label className="stack">
+          {t("marker.photoNote")}
+          <input
+            value={item.note}
+            onChange={(e) => s.updateItem(item.id, { note: e.target.value })}
+            data-testid="marker-photo-note"
+          />
+        </label>
+        <p className="hint">{t("marker.photoNoteHint")}</p>
         <h3>{t("marker.regions")}</h3>
         {!item.regions.length && <p className="hint">{t("marker.none")}</p>}
         <ol className="regions" data-testid="region-list">
@@ -304,6 +505,11 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
                     {t("marker.toPalette")}
                   </button>
                 </div>
+              )}
+              {r.source === "segmenter" && (
+                <p className="hint" data-testid={`region-source-${r.n}`}>
+                  {t("marker.fromMl", { score: (r.confidence ?? 0).toFixed(2) })}
+                </p>
               )}
               {r.status === "proposed" && (
                 <p className="hint">

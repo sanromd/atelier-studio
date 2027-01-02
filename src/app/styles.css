@@ -496,3 +496,34 @@ ol.steps li {
 tr.fail td {
   color: #a8201a;
 }
+.mlbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
+}
+.switch {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+.switch input {
+  width: 18px;
+  height: 18px;
+}
+.mlbar progress {
+  width: 160px;
+}
+.mlbar :focus-visible,
+.toolbar :focus-visible,
+dialog :focus-visible {
+  outline: 3px solid #1f5fae;
+  outline-offset: 2px;
+}
+dialog {
+  border: 1px solid #c9c2b2;
+  border-radius: 6px;
+  max-width: 480px;
+}

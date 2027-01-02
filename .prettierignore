@@ -7,3 +7,4 @@ package-lock.json
 src/data/engine-extras.json
 *.md
 LICENSE-CC-BY-4.0.txt
+src/vision/manifest.json

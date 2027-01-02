@@ -1,0 +1,22 @@
+{
+  "runtime": {
+    "name": "onnxruntime-web",
+    "version": "1.31.1",
+    "licence": "MIT"
+  },
+  "model": null,
+  "files": [
+    {
+      "key": "runtime-mjs",
+      "url": "/vision/ort-wasm-simd-threaded.30ed0b5cd118.mjs",
+      "bytes": 24738,
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+    },
+    {
+      "key": "runtime-wasm",
+      "url": "/vision/ort-wasm-simd-threaded.4b884c203b0f.wasm",
+      "bytes": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    }
+  ]
+}

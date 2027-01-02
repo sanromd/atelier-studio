@@ -377,7 +377,22 @@
     "confirm": "Confirm",
     "proposed": "Proposed: confirm it to use it",
     "region": "Region {{n}}",
-    "motifNeedsWidth": "Give the motif width: the atelier traces the motif at this width."
+    "motifNeedsWidth": "Give the motif width: the atelier traces the motif at this width.",
+    "segment": "Click select",
+    "hintSegment": "Click inside a part of the photo to select it. Click again to add to it; hold Shift or choose Remove area to take an area away. New element (Enter) starts the next one; Backspace removes the last point; Escape cancels the element.",
+    "addArea": "Add area",
+    "removeArea": "Remove area",
+    "newElement": "New element",
+    "undoPoint": "Remove last point",
+    "cancelElement": "Cancel element",
+    "photoNote": "Note on the whole photo",
+    "photoNoteHint": "Keep the photo whole and select nothing, or select one or more elements. The brief keeps each note with its photo or its region.",
+    "fromMl": "Selected with ML selection, score {{score}}",
+    "encoding": "Reading the photo…",
+    "selecting": "Selecting…",
+    "waiting": "Your points are kept; the selection starts when ML selection is ready.",
+    "nothing": "No element found at these points. Try another point.",
+    "segmentFailed": "The selection failed ({{reason}}). Draw the outline by hand, or try again."
   },
   "element": {
     "neckline": "Neckline",
@@ -511,6 +526,33 @@
       "ratio": "",
       "bool": "",
       "choice": ""
+    }
+  },
+  "vision": {
+    "switch": "ML selection",
+    "help": "Select a part of a photo with one click; the model runs on this computer",
+    "downloading": "ML selection: downloading {{done}} of {{total}} MB",
+    "progress": "Download of the ML selection files",
+    "ready": "ML selection: ready",
+    "off": "ML selection is off. The manual marker works as before.",
+    "freed": "ML selection is off; {{mb}} MB freed on this computer.",
+    "error": "ML selection: the download failed ({{reason}}). The manual marker still works.",
+    "retry": "Try again",
+    "slow": "This page runs the model on one thread, so a selection is slower.",
+    "noModel": "ML selection is not available yet: this version of the app has no model.",
+    "noSimd": "ML selection needs WebAssembly SIMD, which this browser does not have. The manual marker still works.",
+    "noCache": "ML selection needs to store its files, and this browser window does not allow it (a private window can block it). The manual marker still works.",
+    "hostTitle": "Download from another site?",
+    "hostText": "ML selection needs files from {{hosts}}. That site receives the request and your IP address. Nothing else is sent.",
+    "hostAllow": "Download",
+    "hostCancel": "Not now",
+    "reason": {
+      "fetchFailed": "a file could not be fetched",
+      "badFile": "a file did not match its checksum",
+      "notCached": "a file is missing from the model cache",
+      "notReady": "the model is not ready",
+      "notEncoded": "the photo is not read yet",
+      "other": "an error in the model"
     }
   }
 }

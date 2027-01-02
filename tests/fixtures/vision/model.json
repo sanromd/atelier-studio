@@ -1,0 +1,11 @@
+{
+  "id": "fixture",
+  "name": "Brightness fixture (tests only)",
+  "licence": "MIT",
+  "side": 1024,
+  "mean": [123.675, 116.28, 103.53],
+  "std": [58.395, 57.12, 57.375],
+  "grid": 256,
+  "masks": 4,
+  "io": { "image": "image", "embedding": "embedding", "points": "points", "masks": "masks" }
+}

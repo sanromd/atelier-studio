@@ -4,6 +4,7 @@
 //   public/vision/ort-wasm-simd-threaded.<hash>.mjs   ONNX Runtime Web glue (npm package, unmodified)
 //   public/vision/ort-wasm-simd-threaded.<hash>.wasm  ONNX Runtime Web WebAssembly build, SIMD and threads
 //   public/vision/<model>-encoder.<hash>.onnx, ...    the model named in tools/vision-model.json, if any
+//   public/vision/*-LICENSE.txt, onnxruntime-ThirdPartyNotices.txt   the licence notices of the served files
 //
 // The content hash in each name makes every file immutable: a changed file gets a new address, so the app's model
 // cache sees a changed manifest entry. Only the plain WebAssembly build is served: the WebGPU builds are over the
@@ -50,6 +51,10 @@ if (cfg.model) {
   add("encoder", path.join(root, src.encoder), `${info.id}-encoder`);
   add("decoder", path.join(root, src.decoder), `${info.id}-decoder`);
   model = info;
+  // the licence notices go beside the served files (CLAUDE.md: notices kept with bundled libraries)
+  for (const f of ["onnxruntime-LICENSE.txt", "onnxruntime-ThirdPartyNotices.txt"])
+    fs.copyFileSync(path.join(root, "vision", f), path.join(out, f));
+  fs.copyFileSync(path.join(root, path.dirname(src.encoder), "LICENSE"), path.join(out, `${info.id}-LICENSE.txt`));
 }
 
 const manifest = { runtime: { name: "onnxruntime-web", version: ort.version, licence: ort.license }, model, files };

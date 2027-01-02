@@ -148,13 +148,15 @@ export function setWorkerFactory(f: (() => Promise<WorkerHandle>) | null): void 
 
 let remote: Comlink.Remote<VisionApi> | null = null;
 let handle: WorkerHandle | null = null;
+/** Rejects when the running worker fails; every call to the worker races it, so none waits for ever. */
+let crashed: Promise<never> = new Promise(() => undefined);
 /** The image being encoded or encoded last; later calls for the same image share it. */
 let encoding: { key: string; done: Promise<number> } | null = null;
 
 /** Time allowed for a new worker to answer its first call: a worker script that fails to load never answers. */
 const START_MS = 30_000;
 
-async function createWorker(): Promise<void> {
+async function createWorker(signal: AbortSignal): Promise<void> {
   if (remote) return;
   const h = await makeWorker();
   const r = Comlink.wrap<VisionApi>(h.endpoint);
@@ -167,6 +169,8 @@ async function createWorker(): Promise<void> {
     timer = setTimeout(() => reject(new Error("vision.workerFailed")), START_MS);
     onError = () => reject(new Error("vision.workerFailed"));
     target.addEventListener?.("error", onError);
+    // turning the switch off ends the start at once
+    signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
   });
   try {
     await Promise.race([r.configure(m.files, m.model!, threads, base()), failed]);
@@ -179,7 +183,20 @@ async function createWorker(): Promise<void> {
   }
   handle = h;
   remote = r;
+  // a worker that fails later (out of memory, a crash) ends, and the calls waiting on it fail
+  crashed = new Promise<never>((_, reject) =>
+    target.addEventListener?.("error", () => {
+      if (handle !== h) return;
+      endWorker();
+      patch({ phase: "error", error: "vision.workerFailed" });
+      reject(new Error("vision.workerFailed"));
+    }),
+  );
+  crashed.catch(() => undefined);
 }
+
+/** A call to the worker that fails if the worker fails. */
+const call = <T>(p: Promise<T>): Promise<T> => Promise.race([p, crashed]);
 
 /** True while a vision worker exists (for tests). */
 export const workerRunning = (): boolean => remote !== null;
@@ -250,7 +267,7 @@ async function download(signal: AbortSignal): Promise<void> {
   if (need.chunk) await fetchInto(cache, abs(workerUrl), signal, null);
   for (const f of need.files) await fetchInto(cache, abs(f.url), signal, f);
   signal.throwIfAborted();
-  await createWorker();
+  await createWorker(signal);
   if (signal.aborted) {
     endWorker();
     signal.throwIfAborted();
@@ -321,20 +338,31 @@ async function clearModel(): Promise<number> {
 
 let channel: BroadcastChannel | null = null;
 
+/** Switch changes run one after another, so a quick off and on cannot delete the files of the new download. */
+let switching: Promise<void> = Promise.resolve();
+
 /** The switch. Off: stop and delete everything. On: download now (the marker tool is open). */
-export async function setVisionEnabled(on: boolean): Promise<void> {
-  // the switch shows the new state at once; the setting is saved after
+export function setVisionEnabled(on: boolean): Promise<void> {
+  // the switch shows the new state at once, and "off" stops a download at once; the rest follows in order
   if (on) patch({ enabled: true, phase: "idle", freed: null, error: null });
   else {
     patch({ enabled: false });
     controller?.abort();
   }
+  const run = switching.then(() => applySwitch(on));
+  switching = run.catch(() => undefined);
+  return run;
+}
+
+async function applySwitch(on: boolean): Promise<void> {
   const s = await readSetting();
   await writeSetting({ ...s, enabled: on });
   channel?.postMessage({ enabled: on });
+  // a newer change of the switch has already set the state: this one only saved its setting
+  if (useVision.getState().enabled !== on) return;
   if (on) return ensureVision();
   const freed = await clearModel();
-  patch({ phase: "idle", done: 0, total: 0, hosts: [], freed });
+  if (!useVision.getState().enabled) patch({ phase: "idle", done: 0, total: 0, hosts: [], freed });
 }
 
 let initing: Promise<void> | null = null;
@@ -361,7 +389,10 @@ async function start(): Promise<void> {
         // "off": the other tab empties the cache; this one stops its download and ends its worker
         patch({ enabled: false, phase: "idle", done: 0, total: 0, hosts: [] });
         controller?.abort();
-        void (running ?? Promise.resolve()).then(endWorker);
+        const h = handle;
+        void (running ?? Promise.resolve()).then(() => {
+          if (handle === h) endWorker();
+        });
       }
     };
   }
@@ -387,7 +418,7 @@ export const visionSegmenter: Segmenter = {
     const r = remote;
     if (!r) throw new Error("vision.notReady");
     if (encoding?.key !== key) {
-      const done = createImageBitmap(image).then((bmp) => r.encode(key, Comlink.transfer(bmp, [bmp])));
+      const done = createImageBitmap(image).then((bmp) => call(r.encode(key, Comlink.transfer(bmp, [bmp]))));
       encoding = { key, done };
       done.catch(() => {
         if (encoding?.done === done) encoding = null;
@@ -397,6 +428,6 @@ export const visionSegmenter: Segmenter = {
   },
   async segment(key: string, points: PromptPoint[]): Promise<SegmentResult | null> {
     if (!remote) throw new Error("vision.notReady");
-    return remote.segment(key, points);
+    return call(remote.segment(key, points));
   },
 };

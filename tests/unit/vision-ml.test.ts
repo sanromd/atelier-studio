@@ -105,16 +105,20 @@ function fetchStub(url: string, init: RequestInit = {}) {
 }
 
 // ------------------------------------------------------------------ fake vision worker on a MessageChannel
-let workers: { terminated: boolean; configured: unknown[] }[];
+let workers: { terminated: boolean; configured: unknown[]; encodes: number; port: MessagePort }[];
 function installFakeWorker(ml: Ml) {
   ml.setWorkerFactory(async () => {
     const { port1, port2 } = new MessageChannel();
-    const rec = { terminated: false, configured: [] as unknown[] };
+    const rec = { terminated: false, configured: [] as unknown[], encodes: 0, port: port1 };
     workers.push(rec);
     Comlink.expose(
       {
         configure: (...a: unknown[]) => void rec.configured.push(a),
-        encode: async () => 5,
+        encode: async () => {
+          rec.encodes++;
+          await new Promise((r) => setTimeout(r, 300));
+          return 5;
+        },
         segment: async () => ({
           outline: [
             [0, 0],
@@ -157,6 +161,8 @@ beforeEach(() => {
   idb.clear();
   vi.stubGlobal("caches", mem);
   vi.stubGlobal("fetch", vi.fn(fetchStub));
+  // a stand-in bitmap that can be transferred over a MessageChannel
+  vi.stubGlobal("createImageBitmap", async () => new ArrayBuffer(8));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -288,6 +294,68 @@ describe("ML selection", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("encodes a photo once, however many clicks come before the encoding ends", async () => {
+    const ml = await load();
+    await ml.initVision();
+    await ml.ensureVision();
+    const img = new Blob(["x"]);
+    await Promise.all([ml.visionSegmenter.prepare("a", img), ml.visionSegmenter.prepare("a", img)]);
+    await ml.visionSegmenter.prepare("a", img);
+    expect(workers[0].encodes).toBe(1);
+    await ml.visionSegmenter.prepare("b", img);
+    expect(workers[0].encodes).toBe(2);
+  });
+
+  it("a quick off and on leaves the new download and its files alone", async () => {
+    const ml = await load();
+    await ml.initVision();
+    await ml.ensureVision();
+    const off = ml.setVisionEnabled(false);
+    const on = ml.setVisionEnabled(true);
+    await Promise.all([off, on]);
+    expect(ml.useVision.getState()).toMatchObject({ enabled: true, phase: "ready" });
+    expect(await visionKeys()).toHaveLength(5);
+    expect(ml.workerRunning()).toBe(true);
+  });
+
+  it("a worker that fails after its start ends, and the calls waiting on it fail", async () => {
+    const ml = await load();
+    await ml.initVision();
+    await ml.ensureVision();
+    const pending = ml.visionSegmenter.prepare("a", new Blob(["x"]));
+    await vi.waitFor(() => expect(workers[0].encodes).toBe(1), { interval: 5 });
+    workers[0].port.dispatchEvent(new Event("error"));
+    await expect(pending).rejects.toThrow("vision.workerFailed");
+    expect(ml.workerRunning()).toBe(false);
+    expect(ml.useVision.getState()).toMatchObject({ phase: "error", error: "vision.workerFailed" });
+    // the next use starts a new worker from the cache
+    await ml.ensureVision();
+    expect(ml.workerRunning()).toBe(true);
+    expect(workers).toHaveLength(2);
+  });
+
+  it("tries the start-up check again after it failed", async () => {
+    const ml = await load();
+    let broken = true;
+    vi.stubGlobal("caches", {
+      open: (n: string) => mem.open(n),
+      delete: (n: string) => mem.delete(n),
+      has: async (n: string) => {
+        if (broken) throw new Error("broken");
+        return mem.has(n);
+      },
+    });
+    await ml.initVision();
+    broken = false;
+    await ml.ensureVision(); // loaded: the first check read the setting and the support
+    expect(ml.useVision.getState().phase).toBe("ready");
+    await ml.setVisionEnabled(false);
+    await (await mem.open("atelier-vision")).put("http://localhost/vision/rt.wasm", new Response("x"));
+    // the failed start-up check runs again: with the setting off, it deletes the cache left
+    await ml.initVision();
+    expect(await mem.has("atelier-vision")).toBe(false);
   });
 
   it("keeps the setting across a reload, outside the project store, and deletes a cache left while it reads off", async () => {

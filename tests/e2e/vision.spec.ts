@@ -171,7 +171,12 @@ test("ML selection: download at first use, two elements with notes, offline use,
   await expect(page.getByTestId("region-source-2")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("region-type-2").selectOption("neckline");
   await page.getByTestId("region-note-2").fill("left square");
+  // Enter on a focused toolbar button presses that button; it does not end the element
+  await page.getByTestId("marker-add-area").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("marker-new-element")).toBeEnabled();
   await page.getByTestId("marker-new-element").click();
+  await expect(page.getByTestId("marker-new-element")).toBeDisabled();
   await clickPhoto(page, 0.75, 0.5);
   await expect(page.getByTestId("region-source-3")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("region-type-3").selectOption("motif");

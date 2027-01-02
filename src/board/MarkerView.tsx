@@ -202,9 +202,10 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
   const onKey = useRef<(e: KeyboardEvent) => void>(() => undefined);
   useEffect(() => {
     onKey.current = (e: KeyboardEvent) => {
-      // keys typed in a field, or Enter and Space on a button, belong to that control
-      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, select, button, dialog");
-      if (typing) return;
+      // keys typed in a field, and Enter and Space on a button, belong to that control
+      const el = e.target as HTMLElement;
+      if (el?.closest?.("input, textarea, select, dialog")) return;
+      if (el?.closest?.("button") && (e.key === "Enter" || e.key === " ")) return;
       if (tool === "segment") {
         if (e.key === "Enter" && pts.length) newElement();
         else if (e.key === "Escape" && pts.length) cancelElement();
@@ -335,6 +336,8 @@ export function MarkerView({ item, onDone }: { item: BoardItem; onDone(): void }
             onClick={(e) => {
               const p = pointer(e);
               if (p && tool === "segment") {
+                // a click after an error or a change in another tab starts the download again
+                if (v.phase === "idle" || v.phase === "error") void ensureVision();
                 const shift = (e.evt as MouseEvent).shiftKey;
                 setPts((q) => [...q, { at: toFrac(...p), add: removing === shift }]);
                 return;
